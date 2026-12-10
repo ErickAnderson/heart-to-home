@@ -84,7 +84,14 @@ Before release: validate migrations and cross-family database/storage isolation;
 
 The build output is `dist/`. Hash-based navigation and relative assets support static hosts and repository subpaths; no hosting or publishing has been configured. Local review data is not automatically migrated to a later shared database; export/import recipes to move them.
 
-Sample photo credits: see `public/photo-credits.html`. daisyUI CSS is MIT licensed. Package versions are pinned in `package-lock.json`.
+Sample asset provenance is retained here while the sample photos remain in use:
+
+- Brigadeiro: [Mayra (Maych)](https://commons.wikimedia.org/wiki/File:Brigadeiro.jpg), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/), displayed with a layout crop under the same license.
+- Christmas gingerbread: [KATRIN BOLOVTSOVA](https://www.pexels.com/photo/gingerbread-cookies-laid-on-white-surface-5702969/), [Pexels License](https://www.pexels.com/license/), displayed with a layout crop.
+- Poutine: [Hannahrjones](https://commons.wikimedia.org/wiki/File:Better_Poutine.jpg), public domain, displayed with a layout crop.
+- Original pasta, pancakes and toast samples: Unsplash image identifiers `photo-1473093295043-cdd812d0e601`, `photo-1528207776546-365bb710ee93` and `photo-1525351484163-7529414344d8`.
+
+DaisyUI CSS is MIT licensed. Package versions are pinned in `package-lock.json`.
 
 ## GitHub Pages
 
