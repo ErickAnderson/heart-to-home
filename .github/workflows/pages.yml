@@ -33,7 +33,12 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Check phone and desktop flows
         run: npm run test:e2e
-      - name: Build local-review app
+      - name: Build PWA
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_AUTH_GOOGLE_ENABLED: ${{ vars.VITE_AUTH_GOOGLE_ENABLED || 'false' }}
+          VITE_AUTH_EMAIL_RECOVERY_ENABLED: ${{ vars.VITE_AUTH_EMAIL_RECOVERY_ENABLED || 'false' }}
         run: npm run build
       - name: Check deployment assets
         run: node tests/check-build.mjs

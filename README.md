@@ -4,7 +4,7 @@ A friendship cookbook, designed for phones and the web.
 
 [Open the app](https://erickanderson.github.io/heart-to-home/)
 
-The website currently uses local-review mode: each visitor’s recipes and settings stay in their own browser.
+The website uses Supabase email/password accounts with private family cookbooks, shared recipes and comments. During this test phase, signup works without confirmation emails; invitations are shared as copied links. Google sign-in and email recovery are not enabled.
 
 ## Run the PWA locally
 
@@ -16,7 +16,7 @@ npm run dev
 
 Open the local URL printed by Vite. See [the app guide](./app/README.md) for features, setup, tests and remaining scope.
 
-The app currently runs without infrastructure in clearly labelled local review mode. Recipes, profiles, comments and groceries are saved in this browser. Shared database and email/Google sign-in integration are prepared for later setup and verification.
+Local development without backend environment variables still runs in clearly labelled device-only review mode. The deployed website uses the hosted backend. See the app guide for local, hosted and account-test configuration.
 
 ## Project folders
 

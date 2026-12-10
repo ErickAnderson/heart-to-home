@@ -37,7 +37,7 @@ A Supabase adapter and SQL migration implement email/password registration, conf
 
 Cookbook keepers can create/revoke anonymous recipe links. Shared views expose recipe text and contributor name, excluding profile location, scans, photos, comments and member information. Public links cannot retract printouts or copies already made.
 
-Email/password accounts, recipe ownership rules, private drafts, publication, URL/PDF/image imports and shared-link reads have now been tested against the dedicated local Supabase stack. Google OAuth and a hosted production backend are still unconfigured. Local-review mode remains a separate single-browser experience, with account-dependent editing/import/draft operations gated until real sign-in is connected.
+Email/password accounts, recipe ownership rules, private drafts, publication, URL/PDF/image imports and shared-link reads have now been tested against the dedicated local Supabase stack. The hosted Supabase project is connected for email/password testing without confirmation emails. Google OAuth and email delivery remain unconfigured. Local-review mode remains a separate single-browser experience, with account-dependent editing/import/draft operations gated until real sign-in is connected.
 
 When ready to test shared accounts locally:
 
@@ -82,7 +82,7 @@ Before release: validate migrations and cross-family database/storage isolation;
 - `public/`: app icons, sample photos, manifest and service worker.
 - `tests/`: domain and local UI/persistence tests.
 
-The build output is `dist/`. Hash-based navigation and relative assets support static hosts and repository subpaths; no hosting or publishing has been configured. Local review data is not automatically migrated to a later shared database; export/import recipes to move them.
+The build output is `dist/`. Hash-based navigation and relative assets support static hosts and repository subpaths. GitHub Pages publishes the app automatically from `main`. Local review data is not automatically migrated to a later shared database; export/import recipes to move them.
 
 Sample asset provenance is retained here while the sample photos remain in use:
 
@@ -109,7 +109,9 @@ gh workflow run pages.yml --repo ErickAnderson/heart-to-home
 
 Website URL: `https://erickanderson.github.io/heart-to-home/`.
 
-This deploys **local-review mode** intentionally. Each visitor gets their own device/browser data; Google login and shared family data require connecting and testing the backend first. The banner remains visible. The workflow does not include backend keys. Later, add the public backend configuration at build time only after its database permissions and authentication have been verified.
+The build step reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from GitHub Actions repository variables. Only the public publishable key belongs here; never use a service-role key, secret API key or database password. The test steps deliberately keep local-review configuration, while production uses the hosted backend. Without both public values, a build remains in local-review mode.
+
+`VITE_AUTH_GOOGLE_ENABLED` and `VITE_AUTH_EMAIL_RECOVERY_ENABLED` default to `false`, hiding sign-in/recovery options until their services are configured. These flags control UI availability; Supabase Auth remains responsible for authentication.
 
 The owner approved making the repository public. GitHub Pages is enabled with GitHub Actions, and `PAGES_ENABLED=true` is set. Successful pushes to `main` now publish the app automatically. Private planning notes remain excluded by `.gitignore`.
 
@@ -122,7 +124,7 @@ npm run test:e2e
 
 The E2E command starts its own server on port 5174 and closes it after the tests. It checks 320px and 390px phone viewports plus desktop, covering navigation, search, recipe actions, serving adjustments, full-screen cooking, comments, groceries, profile preferences, and recipe creation/editing. It also captures the main screens for visual review and checks for horizontal overflow and controls obscured by bottom navigation. These are Chromium emulations; physical iPhone/Android testing and connected authentication remain separate checks.
 
-Mobile UX refinements group recipe tools into a menu, place cooking first, keep serving controls together, put required recipe details before the optional story, and keep profile measurement explanations available on demand. Before/after screenshots and the internal review record remain in the ignored `_internal_notes/` directory.
+Mobile UX refinements expose direct print/copy icon actions, place cooking first, keep serving controls together, put required recipe details before the optional story, and keep profile measurement explanations available on demand. Before/after screenshots and the internal review record remain in the ignored `_internal_notes/` directory.
 
 ## Tara’s review changes — 10 December 2026
 
@@ -138,7 +140,7 @@ Ingredients are structured rows: ingredient, amount (including fractions), unit 
 - PDF text is extracted on the device, with OCR for scanned pages. Image OCR also runs on the device. Initial OCR downloads its engine/language files; readable English printed recipes work best. PDFs are limited to 10 pages and uploads to 10 MB. Every result must be reviewed.
 - Family cookbooks remain private. Logged-out viewing works only for active shared links to published recipes. Drafts cannot be shared publicly.
 
-The GitHub Pages build still has **no hosted backend credentials**. It exposes the non-account features and clearly gates ownership/private-draft operations until a real backend is connected. Nothing is simulated with temporary users or browser-only permissions.
+GitHub Pages now connects to the hosted Supabase backend through public connection variables. Account-dependent operations use real Auth identities and database permissions. Local development without connection variables retains the separate device-only review mode.
 
 ### Local account-backed testing
 
@@ -157,3 +159,21 @@ Local Auth uses the CLI's development email settings. Before a hosted rollout, c
 Recipes now have stable readable slugs, for example `#recipe/brazilian-brigadeiro`. Duplicate names receive a numeric suffix. Renaming retains the slug, and existing UUID recipe/edit URLs remain accepted. Shared links contain the readable recipe slug plus their private token; old token-only links still work. Recipe-specific browser titles are set.
 
 GitHub Pages still uses hash navigation, so these are usability improvements rather than a claim of crawlable SEO pages. Private family recipes and bearer-token shared links are deliberately marked `noindex, nofollow`. A future intentionally public recipe catalogue would need clean public paths and generated/server-rendered metadata; it is not enabled here.
+
+## Hosted accounts — 10 December 2026
+
+The linked free project is `heart-to-home` (`scnohaeotjkepgenthdr`). The website uses real email/password accounts. Signups do not require confirmation email in this test configuration. Google sign-in, SMTP, email recovery and notification emails remain off. Invitations are copied links; comments appear inside the app.
+
+All six schema migrations and the authenticated `import-recipe` Edge Function are deployed. Recipe and avatar buckets are private. The Pages build uses the repository's public connection variables; no privileged credential is included in the browser build.
+
+Create an account on the website, create a cookbook, then use **Our people → Create invitation link** to invite another account. Browser-only review data remains on its original device and is not automatically uploaded. Export/import recipes if you want to move it.
+
+### Run hosted checks deliberately
+
+1. Keep this checkout linked to the intended Supabase project.
+2. Put that project's URL and public publishable key into an ignored `app/.env.hosted`, using the variable names in `.env.example`. Keep confirmation emails disabled for this no-email test.
+3. From `app/`, run `npm run test:e2e:hosted`.
+
+This test starts a temporary app server on port 5176 and uses the actual hosted API. It requires the `.env.hosted` URL to match the linked project. It creates disposable test users, a cookbook and photos, checks email/password login, profile persistence, copied invitations, recipes, comments, groceries, private drafts, author/admin permissions, private storage and authenticated URL imports, then removes only its own test records/files. Cleanup uses the authenticated CLI, and the browser uses only the public key. The command is intentionally separate from normal CI and local-review tests.
+
+Before enabling Google or recovery in the UI, configure the matching provider/email delivery, then set the corresponding repository feature variable to `true` and redeploy. Email confirmation is controlled separately in Supabase Auth. This setup sends no confirmation, invite or comment emails.
