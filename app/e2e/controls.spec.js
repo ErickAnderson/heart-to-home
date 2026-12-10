@@ -1,0 +1,23 @@
+import {test,expect} from '@playwright/test';
+test('quantity controls, native pickers and direct recipe actions work without extra menus',async({page},testInfo)=>{
+ await page.goto('/');await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+ const yieldInput=page.getByLabel('Yield',{exact:true});
+ await expect(yieldInput).toHaveAttribute('type','number');
+ await page.getByRole('button',{name:'Increase yield',exact:true}).click();await expect(yieldInput).toHaveValue('4.25');
+ await yieldInput.fill('0.25');await page.getByRole('button',{name:'Decrease yield',exact:true}).click();await expect(yieldInput).toHaveValue('0.25');
+ await yieldInput.fill('1000');await page.getByRole('button',{name:'Increase yield',exact:true}).click();await expect(yieldInput).toHaveValue('1000');
+ const total=page.getByLabel('Total time in minutes',{exact:true});await page.getByRole('button',{name:'Increase total time in minutes'}).click();await expect(total).toHaveValue('1');await total.press('ArrowUp');await expect(total).toHaveValue('2');
+ const amount=page.locator('[data-part=amount]').first();const unit=page.locator('[data-part=unit]').first();await unit.selectOption('cup');await amount.fill('1/2');await page.getByRole('button',{name:/Increase ingredient amount/}).click();await expect(amount).toHaveValue('0.75');await page.getByRole('button',{name:/Decrease ingredient amount/}).click();await expect(amount).toHaveValue('0.5');
+ await page.getByRole('button',{name:'Add ingredient',exact:true}).click();await expect(page.locator('.ingredient-editor-row')).toHaveCount(2);await expect(page.locator('.ingredient-editor-row .select-control')).toHaveCount(2);await page.getByRole('button',{name:/Remove ingredient/}).last().click();await expect(page.locator('.ingredient-editor-row')).toHaveCount(1);
+ await expect(page.locator('#recipe-form')).toBeVisible();await expect(page.locator('#notice')).toBeHidden();
+ await page.locator('#ingredient-editor').screenshot({path:testInfo.outputPath('ingredient-controls.png')});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.getByRole('link',{name:'Cookbook',exact:true}).click();await page.locator('.recipe-card a').first().click();
+ await expect(page.locator('.recipe-tools')).toHaveCount(0);
+ const print=page.getByRole('button',{name:'Print recipe',exact:true}),copy=page.getByRole('button',{name:'Copy recipe',exact:true});
+ await page.evaluate(()=>{window.print=()=>window.__printed=true;});await print.click();expect(await page.evaluate(()=>window.__printed)).toBe(true);
+ await print.focus();await expect(print.locator('..')).toHaveAttribute('data-tip','Print recipe');expect(await print.locator('..').evaluate(el=>getComputedStyle(el,'::before').visibility)).toBe('visible');
+ await expect.poll(()=>print.locator('..').evaluate(el=>Number(getComputedStyle(el,'::before').opacity))).toBe(1);await page.screenshot({path:testInfo.outputPath('recipe-actions.png')});
+ await copy.click();await expect(page.locator('#notice')).toContainText('Sign in with a real account');
+ await expect(page.locator('.recipe-card')).toHaveCount(0);
+});

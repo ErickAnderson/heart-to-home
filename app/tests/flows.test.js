@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
+import * as lucide from 'lucide';
 import {JSDOM} from 'jsdom';
 import {IDBFactory} from 'fake-indexeddb';
 const root=new URL('../',import.meta.url);
@@ -12,10 +13,11 @@ async function app(indexedDB=new IDBFactory(),hash='#book'){
  const context=dom.getInternalVMContext(),cache=new Map();
  async function load(name){if(cache.has(name))return cache.get(name);let m;
  if(name==='@supabase/supabase-js')m=new vm.SyntheticModule(['createClient'],function(){this.setExport('createClient',()=>{throw Error('Cloud client called in local review');});},{context});
+ else if(name==='lucide')m=new vm.SyntheticModule(Object.keys(lucide),function(){for(const [key,value] of Object.entries(lucide))this.setExport(key,value);},{context});
  else if(name.endsWith('.json')){const data=JSON.parse(await readFile(new URL('src/'+name.replace('./',''),root),'utf8'));m=new vm.SyntheticModule(['default'],function(){this.setExport('default',data);},{context});}
  else {let code=await readFile(new URL('src/'+name.replace('./',''),root),'utf8');code=code.replace("import './style.css';",'');m=new vm.SourceTextModule(code,{context,identifier:name,initializeImportMeta(meta){meta.env={BASE_URL:'/',PROD:false};}});}
- cache.set(name,m);await m.link(load);return m;}
- const entry=await load('./main.js');await entry.evaluate();
+ cache.set(name,m);return m;}
+ const entry=await load('./main.js');await entry.link(load);await entry.evaluate();
  const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not reach expected state: '+w.document.querySelector('#notice').textContent);};
  const q=s=>w.document.querySelector(s);await wait(()=>q('.recipe-card'));
  async function route(hash,selector){w.location.hash=hash;await wait(()=>q(selector));}

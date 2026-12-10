@@ -7,7 +7,7 @@ test('recipes, cooking, groceries and comments remain usable on small screens',a
  await page.getByRole('searchbox').fill('poutine');await expect(page.locator('.recipe-card:visible')).toHaveCount(1);await page.getByRole('searchbox').clear();
  await page.locator('.recipe-card a').first().click();await expect(page.locator('#ingredient-list')).toBeVisible();await noOverflow(page);
  await reachable(page,page.getByRole('button',{name:'Start cooking',exact:true}));
- await page.getByText('Recipe tools',{exact:true}).click();await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Delete recipe',exact:true})).toHaveCount(0);await page.keyboard.press('Escape');await expect(page.locator('.recipe-tools')).not.toHaveAttribute('open','');
+ await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Delete recipe',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Print recipe',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Copy recipe',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'More servings'}).click();await expect(page.locator('#amount')).toContainText('5 servings');await expect(page.locator('#ingredient-list')).toContainText('500 g pasta');
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
  const rect=await page.getByRole('dialog').boundingBox();expect(rect.y).toBe(0);expect(rect.height).toBe(page.viewportSize().height);
