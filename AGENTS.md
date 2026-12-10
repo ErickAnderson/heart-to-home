@@ -7,3 +7,13 @@
 - Family cookbooks stay private. Anonymous readers may view only published recipes with an active shared link. Import drafts are visible only to their authenticated uploader.
 - A recipe author may edit/delete their recipe; a cookbook owner is the admin and may delete published member recipes but cannot edit them. Enforce this in database rules as well as UI.
 - Run `npm test`, `npm run test:e2e`, `npm run build`, and `node tests/check-build.mjs` from `app/` for relevant application changes. See README for optional real-backend tests.
+
+## UI direction: mobile app first
+
+- Treat the PWA as a mobile app: design for one-handed use, small screens and clear, direct actions; retain a polished desktop layout.
+- App actions (add, remove, invite, revoke, save, sign out, import/export) must use visibly styled buttons with a consistent Lucide icon. Do not present actions as bare links or text-only ghost buttons.
+- Keep short labels beside icons for important, destructive or unfamiliar actions. Familiar repeated utility actions may be icon-only with accessible names and keyboard/touch-friendly tooltips.
+- Preserve semantics: use buttons for actions and anchors styled as buttons for navigational calls to action. Recipe source credits and ordinary prose links may remain text links.
+- Use at least 44px targets for primary actions, clear spacing between destructive and routine controls, visible focus states, and existing permission/confirmation checks.
+- Keep native select pickers visibly distinct from text inputs; numeric controls need visible increment/decrement affordances while fraction quantities remain editable.
+- Review profile/account, people/invitations, editor, recipe, groceries and signed-out/shared views when auditing UI consistency. Verify 320px and 390px screens plus desktop; check overflow, long names and keyboard access.
