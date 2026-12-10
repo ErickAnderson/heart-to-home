@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {structuredRecipe,recipeFromText,importWarning} from '../src/import-parser.js';
+import {parseIngredient,quantity} from '../src/ingredients.js';
+import {textFromLayout} from '../src/recipe-layout.js';
+import {validateImportFile} from '../src/file-import.js';
+test('schema imports preserve prefixed yields and cookbook metadata',()=>{
+ const r=structuredRecipe({'@type':'Recipe',name:'Kitchen biscuits',recipeYield:'Makes 12',recipeIngredient:['1 cup flour'],recipeInstructions:['Mix.']});assert.equal(r.servings,12);assert.equal(r.yield_unit,'pieces');
+ const copy=structuredRecipe({title:'Kitchen biscuits',servings:24,yield_unit:'cookies',ingredients:[{ingredient:'flour',amount:'100',unit:'g',notes:''}],steps:['Bake.'],source_name:'Family card',story:'First line\nSecond line',tags:['Baking'],entry_measurements:'home',import_text:'Original card'});assert.equal(copy.yield_unit,'cookies');assert.equal(copy.source_name,'Family card');assert.equal(copy.story,'First line\nSecond line');assert.deepEqual(copy.tags,['Baking']);assert.equal(copy.entry_measurements,'home');assert.equal(copy.import_text,'Original card');
+});
+test('nested schema finds the recipe and volumetric yields require a serving review',()=>{
+ const recipe=structuredRecipe({name:'The website',mainEntity:{'@type':'Recipe',name:'Green smoothie',recipeYield:'2 cups',recipeIngredient:['1 banana'],recipeInstructions:[{text:'Blend.'}]}});assert.equal(recipe.title,'Green smoothie');assert.equal(recipe.servings,4);assert.match(recipe.import_text,/Original yield: 2 cups/);
+});
+test('ingredient notes support nested parentheses and compound quantities',()=>{
+ const r=parseIngredient('2 cups flour ((Note 1))');assert.equal(r.ingredient,'flour');assert.equal(r.amount,'2');assert.match(r.notes,/Note 1/);
+ assert.equal(quantity(parseIngredient('1 ½ cup oats').amount),1.5);
+ const compound=parseIngredient('1 tbsp 1 tsp or 1 oz margarine, softened');assert.equal(compound.ingredient,'margarine');assert.equal(compound.unit,'tbsp');assert.ok(Math.abs(quantity(compound.amount)-4/3)<.000001);assert.match(compound.notes,/original alternative: 1 oz/);
+});
+test('text imports retain unquantified ingredients and join wrapped steps without creating a step 15',()=>{
+ const r=recipeFromText('Warm oats\nPreparation time: 4 minutes\nCooking time: 8 minutes\nIngredients\n1 cup oats\nCinnamon\nFresh fruit\nDirections\n1 Bring water to a boil.\n2 Add oats.\n3 Hold warm for at least\n15 seconds.\n4 Serve.\nMakes 6 servings\nNotes:\nUse a warm bowl.');assert.equal(r.ingredients.length,3);assert.equal(r.steps.length,4);assert.match(r.steps[2],/15 seconds/);assert.equal(r.servings,6);assert.equal(r.minutes,12);assert.ok(!r.steps.some(s=>s.includes('warm bowl')));
+});
+test('column geometry separates ingredients from the method and ignores the order of PDF streams',()=>{
+ const t=(text,x,y,height=12)=>({text,x,y,height,width:text.length*6});
+ const text=textFromLayout([t('Ingredients',30,90),t('Directions',350,90),t('1 cup oats',30,120),t('2 cups water',30,145),t('1 Mix.',350,120),t('2 Serve.',350,145),t('Sunshine oats',30,20,28)],600);const r=recipeFromText(text);assert.equal(r.title,'Sunshine oats');assert.equal(r.ingredients.length,2);assert.equal(r.steps.length,2);assert.deepEqual(r.steps,['Mix.','Serve.']);
+});
+test('OCR uses printed metric equivalents and warns about reviewing image quantities',()=>{
+ const r=recipeFromText('Warm oats\nIngredients\n2 cup    Raisins    125 mL\nDirections\n1. Mix.',{preferMetricEquivalents:true});assert.deepEqual(r.ingredients[0],{ingredient:'Raisins',amount:'125',unit:'ml',notes:'printed kitchen measure: 2 cup'});r.import_text='[Image review required]\n'+r.import_text;assert.match(importWarning(r),/fractions/);
+});
+test('file boundaries reject unsupported formats, misleading MIME types and oversized uploads',()=>{
+ for(const name of ['recipe.webp','recipe.gif','recipe.txt'])assert.throws(()=>validateImportFile({name,type:'',size:10}),/Choose a PDF/);
+ assert.throws(()=>validateImportFile({name:'recipe.png',type:'text/plain',size:10}),/Choose a PDF/);assert.throws(()=>validateImportFile({name:'recipe.pdf',type:'application/pdf',size:10*1024*1024+1}),/smaller than 10 MB/);
+});

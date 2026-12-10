@@ -1,0 +1,203 @@
+{
+  "documents": [
+    {
+      "id": "montana",
+      "url": "https://www.montana.edu/extension/buyeatlivebetter/recipes/cookedoatmeal/Cooked_Oatmeal.pdf",
+      "title": "COOKED OATMEAL",
+      "ingredients": 2,
+      "steps": 4,
+      "servings": 2,
+      "check": {
+        "ingredient": "oats",
+        "amount": "1",
+        "unit": "cup"
+      },
+      "reviewRows": [
+        [
+          "water",
+          "2",
+          "cup"
+        ],
+        [
+          "oats",
+          "1",
+          "cup"
+        ]
+      ]
+    },
+    {
+      "id": "alberta",
+      "url": "https://www.albertahealthservices.ca/assets/info/nutrition/if-nfs-cinnamon-morning-oatmeal.pdf",
+      "title": "Cinnamon Morning Oatmeal",
+      "ingredients": 11,
+      "steps": 4,
+      "servings": 6,
+      "check": {
+        "ingredient": "raisins",
+        "amount": "\u00bd",
+        "unit": "cup"
+      },
+      "ocrCheck": {
+        "ingredient": "raisins",
+        "amount": "125",
+        "unit": "ml"
+      },
+      "reviewRows": [
+        [
+          "rolled oats",
+          "375",
+          "ml"
+        ],
+        [
+          "Carrot",
+          "1",
+          "whole"
+        ],
+        [
+          "Raisins",
+          "125",
+          "ml"
+        ],
+        [
+          "Baking powder",
+          "5",
+          "ml"
+        ],
+        [
+          "Cinnamon",
+          "5",
+          "ml"
+        ],
+        [
+          "Salt",
+          "1",
+          "ml"
+        ],
+        [
+          "milk",
+          "500",
+          "ml"
+        ],
+        [
+          "maple syrup",
+          "75",
+          "ml"
+        ],
+        [
+          "Egg",
+          "1",
+          "whole"
+        ],
+        [
+          "Canola oil",
+          "15",
+          "ml"
+        ],
+        [
+          "Vanilla",
+          "5",
+          "ml"
+        ]
+      ]
+    },
+    {
+      "id": "usda",
+      "url": "https://fns-prod.azureedge.us/sites/default/files/resource-files/Spiced%20Oatmeal%206%20Servings.pdf",
+      "title": "Spiced Oatmeal",
+      "ingredients": 9,
+      "steps": 8,
+      "servings": 6,
+      "check": {
+        "ingredient": "vanilla",
+        "amount": "\u00bc",
+        "unit": "tsp"
+      },
+      "reviewRows": [
+        [
+          "Milk",
+          "2 \u00bc",
+          "cup",
+          "Milk"
+        ],
+        [
+          "Water",
+          "2 \u00bc",
+          "cup",
+          "Water"
+        ],
+        [
+          "Margarine",
+          "4",
+          "tsp",
+          "Margarine"
+        ],
+        [
+          "Agave nectar",
+          "2",
+          "tbsp",
+          "Agave nectar"
+        ],
+        [
+          "Vanilla extract",
+          "\u00bc",
+          "tsp",
+          "Vanilla extract"
+        ],
+        [
+          "cinnamon",
+          "\u215b",
+          "tsp",
+          "Ground cinnamon"
+        ],
+        [
+          "nutmeg",
+          "\u215b",
+          "tsp",
+          "Ground nutmeg"
+        ],
+        [
+          "Salt",
+          "\u00bc",
+          "tsp",
+          "Salt"
+        ],
+        [
+          "Oats",
+          "2 \u00bd",
+          "cup",
+          "Oats"
+        ]
+      ],
+      "reviewSteps": {
+        "7": "Serve \u00be cup (portion with \u00bd cup and \u00bc cup measuring cups or 6 oz spoodle)."
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "ohsheglows",
+      "url": "https://ohsheglows.com/in-the-buff-smoothie-bowl/",
+      "title": "In the Buff Smoothie Bowl",
+      "ingredients": 16,
+      "steps": 2,
+      "servings": 4,
+      "ambiguousYield": true
+    },
+    {
+      "id": "goodfood",
+      "url": "https://www.bbcgoodfood.com/recipes/easy-pancakes",
+      "title": "Easy pancakes",
+      "ingredients": 6,
+      "steps": 5,
+      "servings": 12
+    },
+    {
+      "id": "recipetineats",
+      "url": "https://www.recipetineats.com/pancake-recipe/",
+      "title": "Simple, Fluffy Pancakes",
+      "ingredients": 8,
+      "steps": 7,
+      "servings": 13
+    }
+  ]
+}

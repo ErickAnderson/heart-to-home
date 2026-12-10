@@ -1,0 +1,105 @@
+import {test,expect} from '@playwright/test';
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {normalizeIngredients,quantity} from '../src/ingredients.js';
+const root=path.resolve('../_internal_notes/import-e2e/fixtures'),report=path.resolve('../_internal_notes/import-e2e/scenarios.jsonl');
+const sources=JSON.parse(fs.readFileSync('e2e-import/sources.json','utf8')),samples=JSON.parse(fs.readFileSync('src/sample-recipes.json','utf8'));
+const status=JSON.parse(execFileSync('supabase',['status','--output-format','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+if(status.API_URL!=='http://127.0.0.1:54421')throw Error('These tests must use the dedicated local Heart to Home backend.');
+const makeClient=()=>createClient(status.API_URL,status.PUBLISHABLE_KEY||status.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const ok=async promise=>{const {data,error}=await promise;expect(error?.message).toBeUndefined();return data;};
+const password='Local-import-'+randomUUID()+'-Aa9!';let author,observer,authorUser,observerUser;
+test.beforeAll(async()=>{
+ author=makeClient();observer=makeClient();
+ authorUser=(await ok(author.auth.signUp({email:'import-author-'+randomUUID()+'@example.com',password,options:{data:{name:'Import Author'}}}))).user;
+ observerUser=(await ok(observer.auth.signUp({email:'import-reader-'+randomUUID()+'@example.com',password,options:{data:{name:'Import Reader'}}}))).user;
+ fs.mkdirSync(path.dirname(report),{recursive:true});
+});
+test.afterAll(async()=>{
+ await author?.auth.signOut();await observer?.auth.signOut();const ids=[authorUser?.id,observerUser?.id].filter(Boolean);if(ids.length)execFileSync('supabase',['db','query','--yes',`delete from auth.users where id in (${ids.map(id=>"'"+id+"'").join(',')})`],{stdio:['ignore','pipe','pipe']});
+});
+const manualCases=['christmas','poutine','brigadeiro'].map(id=>{const s=samples[id];return {id,title:s.name,rows:normalizeIngredients(s.ingredients),stepsText:s.steps,ingredients:s.ingredients.length,steps:s.steps.length,servings:id==='christmas'?24:id==='brigadeiro'?20:4,yield_unit:id==='christmas'?'cookies':id==='brigadeiro'?'pieces':'servings'};});
+const clean=x=>String(x).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+function schemaSteps(items){return [items||[]].flat().flatMap(x=>typeof x==='string'?[clean(x)]:x.itemListElement?schemaSteps(x.itemListElement):x.text?[clean(x.text)]:[]);}
+function payload(source){return JSON.parse(fs.readFileSync(path.join(root,source.id+'-schema.json'),'utf8'));}
+async function login(page,book){await page.goto('/');await expect(page.locator('#auth-form,.welcome').first()).toBeVisible();if(await page.locator('#auth-form').count()){await page.getByLabel('Email',{exact:true}).fill(authorUser.email);await page.getByLabel('Password',{exact:true}).fill(password);await page.locator('#auth-form').getByRole('button',{name:'Sign in',exact:true}).click();}await expect(page.locator('.welcome h1')).toHaveText(book.name);}
+async function typeRecipe(page,c){await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByLabel('Recipe name',{exact:true}).fill(c.title);await page.getByLabel('Yield',{exact:true}).fill(String(c.servings));await page.getByLabel('Yield type',{exact:true}).selectOption(c.yield_unit||'servings');for(let i=0;i<c.rows.length;i++){if(i)await page.getByRole('button',{name:'Add ingredient',exact:true}).click();const row=page.locator('.ingredient-editor-row').nth(i);for(const part of ['ingredient','amount','notes'])await row.locator(`[data-part=${part}]`).fill(c.rows[i][part]);await row.locator('[data-part=unit]').selectOption(c.rows[i].unit);}await page.getByLabel('Instructions · one step per line').fill(c.stepsText.join('\n'));await page.getByRole('button',{name:'Save recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText(c.title);}
+async function verifyPublished(page,c,book){
+ await expect(page.locator('h1')).toHaveText(c.title);await expect(page.locator('#ingredient-list li')).toHaveCount(c.ingredients);await expect(page.locator('#method li')).toHaveCount(c.steps);await page.reload();await expect(page.locator('h1')).toHaveText(c.title);
+ const row=await ok(author.from('recipes').select().eq('cookbook_id',book.id).eq('title',c.title).single());expect(row.status).toBe('published');expect(row.author_id).toBe(authorUser.id);expect(row.servings).toBe(c.servings);if(c.yield_unit)expect(row.yield_unit).toBe(c.yield_unit);
+ expect((await ok(observer.from('recipes').select().eq('id',row.id)))).toHaveLength(1);expect(row.ingredients).toHaveLength(c.ingredients);expect(row.steps).toHaveLength(c.steps);for(const item of row.ingredients){expect(item.ingredient.trim()).not.toBe('');expect(item.ingredient).not.toMatch(/nutrition|calories|% daily|sodium|food and nutrition service/i);}
+ if(c.check){const item=row.ingredients.find(x=>x.ingredient.toLowerCase().includes(c.check.ingredient));expect(item,'Key ingredient must survive extraction').toBeTruthy();expect(quantity(item.amount)).toBeCloseTo(quantity(c.check.amount),2);expect(item.unit).toBe(c.check.unit);}
+ if(c.reviewRows&&row.import_text?.startsWith('[Image review required]'))for(const [ingredient,amount,unit] of c.reviewRows){const item=row.ingredients.find(r=>r.ingredient.toLowerCase().includes(ingredient.toLowerCase()));expect(item).toBeTruthy();expect(quantity(item.amount)).toBeCloseTo(quantity(amount),4);expect(item.unit).toBe(unit);}
+ if(c.reviewSteps&&row.import_text?.startsWith('[Image review required]'))for(const [index,value] of Object.entries(c.reviewSteps))expect(row.steps[Number(index)]).toBe(value);
+ if(c.id==='recipetineats')expect(row.ingredients[0].ingredient).not.toMatch(/[()]/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ return row;
+}
+async function reviewAndPublish(page,c,book,testInfo,method){
+ await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible({timeout:90000});
+ const draft=await ok(author.from('recipes').select().eq('cookbook_id',book.id).eq('status','draft').single());
+ fs.writeFileSync(testInfo.outputPath(method+'-'+c.id+'-extracted.json'),JSON.stringify(draft,null,2));
+ await expect(page.getByLabel('Recipe name',{exact:true})).toHaveValue(new RegExp(c.title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));
+ expect(draft.ingredients).toHaveLength(c.ingredients);expect(draft.steps).toHaveLength(c.steps);expect(draft.servings).toBe(c.servings);expect(await ok(observer.from('recipes').select().eq('id',draft.id))).toHaveLength(0);
+ await page.reload();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();
+ if(['png','jpg','scanned-pdf'].includes(method)){
+  const confirmation=page.getByLabel('I checked the ingredients, amounts and steps against the original.',{exact:true});await expect(confirmation).not.toBeChecked();await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();
+  const corrections=[];
+  for(const [ingredient,amount,unit,correctedName] of c.reviewRows){const index=draft.ingredients.findIndex(r=>r.ingredient.toLowerCase().includes(ingredient.toLowerCase()));expect(index,'OCR must identify '+ingredient).toBeGreaterThanOrEqual(0);const row=page.locator('.ingredient-editor-row').nth(index),before=draft.ingredients[index];if(before.amount!==amount||before.unit!==unit)corrections.push({ingredient,before:{amount:before.amount,unit:before.unit},after:{amount,unit}});await row.locator('[data-part=amount]').fill(amount);await row.locator('[data-part=unit]').selectOption(unit);if(correctedName)await row.locator('[data-part=ingredient]').fill(correctedName);}
+  if(c.reviewSteps){const steps=[...draft.steps];for(const [index,value] of Object.entries(c.reviewSteps)){if(steps[Number(index)]!==value)corrections.push({field:'step',step:Number(index)+1,before:steps[Number(index)],after:value});steps[Number(index)]=value;}await page.getByLabel('Instructions · one step per line').fill(steps.join('\n'));}
+  fs.writeFileSync(testInfo.outputPath(method+'-'+c.id+'-review-corrections.json'),JSON.stringify(corrections,null,2));await confirmation.check();
+ }
+ await page.getByRole('button',{name:'Publish',exact:true}).click();await verifyPublished(page,c,book);
+}
+for(const method of ['manual','link','paste-text','paste-json','pdf','png','jpg','scanned-pdf','copy','cookbook-json'])test('three '+method+' recipes reach a persistent published recipe',async({page},testInfo)=>{
+ const cases=['manual','copy','cookbook-json'].includes(method)?manualCases:['pdf','png','jpg','scanned-pdf'].includes(method)?sources.documents:sources.links;
+ for(const original of cases.filter(c=>!process.env.IMPORT_CASE||c.id===process.env.IMPORT_CASE)){
+  const c=['png','jpg','scanned-pdf'].includes(method)&&original.ocrCheck?{...original,check:original.ocrCheck}:original;
+  const book=await ok(author.from('cookbooks').insert({name:method+' '+c.id,owner_id:authorUser.id}).select().single());const invite=await ok(author.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());await ok(observer.rpc('accept_invite',{invite_token:invite.token}));
+  const started=Date.now();try{
+   await login(page,book);
+   if(['manual','copy','cookbook-json'].includes(method)){
+    await typeRecipe(page,c);await verifyPublished(page,c,book);
+    if(method==='copy'){await page.getByRole('button',{name:'Copy recipe',exact:true}).click();await verifyPublished(page,{...c,title:c.title+' (copy)'},book);}
+    if(method==='cookbook-json'){
+     await page.getByRole('link',{name:'Your profile',exact:true}).click();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download cookbook recipes',exact:true}).click();const download=await promise;const exported=fs.readFileSync(await download.path(),'utf8');
+     const original=(await ok(author.from('recipes').select().eq('cookbook_id',book.id)))[0];await ok(author.from('recipes').delete().eq('id',original.id));
+     await page.getByRole('link',{name:'Our people',exact:true}).click();await page.getByText('Import a cookbook export',{exact:true}).click();await page.locator('#collection-json').fill(exported);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Import recipes',exact:true}).click();await expect(page.locator('.draft-card')).toHaveCount(1);expect(await ok(observer.from('recipes').select().eq('cookbook_id',book.id))).toHaveLength(0);await page.getByRole('link',{name:'Review recipe',exact:true}).click();await reviewAndPublish(page,c,book,testInfo,method);
+    }
+   }else{
+    await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+    if(method==='link'){await page.locator('#import-url').fill(c.url);await page.getByRole('button',{name:'Import from link',exact:true}).click();}
+    else if(method.startsWith('paste')){await page.getByText('Paste recipe text or Recipe JSON',{exact:true}).click();const r=payload(c),text=method==='paste-json'?JSON.stringify(r):[r.name,'Serves: '+c.servings,'Ingredients',...r.recipeIngredient.map(clean),'Directions',...schemaSteps(r.recipeInstructions).map((x,i)=>(i+1)+'. '+x)].join('\n');await page.locator('#import-text').fill(text);await page.getByRole('button',{name:'Import pasted recipe',exact:true}).click();}
+    else{const file=c.id+(method==='scanned-pdf'?'-scan.pdf':'.'+method);await page.locator('#recipe-import-file').setInputFiles(method==='jpg'&&c.id==='alberta'?{name:c.id+'.jpeg',mimeType:'image/jpeg',buffer:fs.readFileSync(path.join(root,file))}:path.join(root,file));await page.getByRole('button',{name:'Import from file',exact:true}).click();}
+    await reviewAndPublish(page,c,book,testInfo,method);
+    if(method==='link')await expect(page.getByRole('link',{name:/Source:/})).toHaveAttribute('href',c.url);
+   }
+   fs.appendFileSync(report,JSON.stringify({method,case:c.id,status:'passed',ms:Date.now()-started})+'\n');
+  }catch(error){fs.appendFileSync(report,JSON.stringify({method,case:c.id,status:'failed',error:error.message,ms:Date.now()-started})+'\n');throw error;}
+  finally{await ok(author.from('cookbooks').delete().eq('id',book.id));}
+ }
+});
+for(const group of ['unsupported','oversized','corrupt','unsafe-links','partial-text'])test('three '+group+' imports fail safely or recover through private review',async({page})=>{
+ const book=await ok(author.from('cookbooks').insert({name:'Invalid '+group,owner_id:authorUser.id}).select().single());
+ try{
+  await login(page,book);
+  for(let i=0;i<3;i++){
+   await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+   if(group==='unsafe-links'){
+    const url=['http://127.0.0.1:54421/','https://example.com/recipe','https://169.254.169.254/latest/meta-data/'][i];await page.locator('#import-url').fill(url);await page.getByRole('button',{name:'Import from link',exact:true}).click();await expect(page.locator('#import-status')).toContainText('not supported');
+   }else if(group==='partial-text'){
+    const input=['Partial ingredients\nIngredients\n1 cup water','Partial method\nDirections\n1. Mix.','Partial title'][i];await page.getByText('Paste recipe text or Recipe JSON',{exact:true}).click();await page.locator('#import-text').fill(input);await page.getByRole('button',{name:'Import pasted recipe',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();await expect(page.locator('#form-status')).toContainText('could not be identified');
+    await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();
+    const row=page.locator('.ingredient-editor-row').first();await row.locator('[data-part=ingredient]').fill('water');await row.locator('[data-part=amount]').fill('1');await row.locator('[data-part=unit]').selectOption('cup');await page.getByLabel('Instructions · one step per line').fill('Mix carefully.');await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.locator('#ingredient-list')).toContainText('water');
+   }else{
+    const ext=group==='unsupported'?['txt','gif','webp'][i]:['pdf','png','jpg'][i],mime={txt:'text/plain',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'}[ext];const buffer=group==='oversized'?Buffer.alloc(10*1024*1024+1,1):Buffer.from('This is not a readable recipe file');
+    await page.locator('#recipe-import-file').setInputFiles({name:'invalid.'+ext,mimeType:mime,buffer});await page.getByRole('button',{name:'Import from file',exact:true}).click();await expect(page.locator('#import-status')).toContainText(group==='unsupported'?'Choose a PDF':group==='oversized'?'smaller than 10 MB':/could not be read|Invalid PDF|No readable text/i);
+   }
+   if(group!=='partial-text')expect(await ok(author.from('recipes').select().eq('cookbook_id',book.id))).toHaveLength(0);
+   fs.appendFileSync(report,JSON.stringify({method:group,case:String(i+1),status:'passed',expectedRejection:group!=='partial-text'})+'\n');
+  }
+ }finally{await ok(author.from('cookbooks').delete().eq('id',book.id));}
+});

@@ -183,3 +183,5 @@ Before enabling Google or recovery in the UI, configure the matching provider/em
 Migration `202612100007_sample_recipes.sql` adds the six prototype recipes to the existing private **Family cookbook** owned by **Erick**: lemon/basil pasta, Sunday pancakes, avocado/egg toast, Christmas gingerbread cookies, Canadian poutine and Brazilian brigadeiro.
 
 The seed uses structured ingredients, original quantities/yields, stories and the bundled sample photos. The cookbook's real owner owns the records; original demo contributors are credited in the stories. It creates no placeholder accounts or public links. Existing recipe titles in that cookbook are skipped without editing their content. On an empty database it skips the optional pilot data; ambiguous matching cookbooks stop the migration rather than choosing one arbitrarily.
+
+Recipe-import regression coverage, real online fixture sources and local test commands are documented in [the import E2E guide](./e2e-import/README.md).

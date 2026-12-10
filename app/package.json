@@ -12,7 +12,9 @@
     "dev:backend": "vite --mode backend --host 127.0.0.1 --port 5175 --strictPort",
     "test:backend": "TEST_BACKEND=1 node --test tests/backend.test.js tests/import-url.test.js",
     "test:e2e:backend": "E2E_BACKEND=1 node scripts-e2e.mjs --config playwright.backend.config.js",
-    "test:e2e:hosted": "E2E_HOSTED=1 node scripts-e2e.mjs --config playwright.hosted.config.js"
+    "test:e2e:hosted": "E2E_HOSTED=1 node scripts-e2e.mjs --config playwright.hosted.config.js",
+    "test:e2e:imports": "E2E_BACKEND=1 node scripts-e2e.mjs --config playwright.import.config.js",
+    "test:imports:prepare": "node scripts/prepare-import-fixtures.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.0.0",
