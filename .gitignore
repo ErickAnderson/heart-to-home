@@ -19,3 +19,7 @@
 # Supabase generated local state
 **/supabase/.temp/
 **/supabase/.branches/
+
+# Browser test output
+**/test-results/
+**/playwright-report/

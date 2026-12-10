@@ -105,3 +105,14 @@ Website URL: `https://erickanderson.github.io/heart-to-home/`.
 This deploys **local-review mode** intentionally. Each visitor gets their own device/browser data; Google login and shared family data require connecting and testing the backend first. The banner remains visible. The workflow does not include backend keys. Later, add the public backend configuration at build time only after its database permissions and authentication have been verified.
 
 The owner approved making the repository public. GitHub Pages is enabled with GitHub Actions, and `PAGES_ENABLED=true` is set. Successful pushes to `main` now publish the app automatically. Private planning notes remain excluded by `.gitignore`.
+
+## Browser checks
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+The E2E command starts its own server on port 5174 and closes it after the tests. It checks 320px and 390px phone viewports plus desktop, covering navigation, search, recipe actions, serving adjustments, full-screen cooking, comments, groceries, profile preferences, and recipe creation/editing. It also captures the main screens for visual review and checks for horizontal overflow and controls obscured by bottom navigation. These are Chromium emulations; physical iPhone/Android testing and connected authentication remain separate checks.
+
+Mobile UX refinements group recipe tools into a menu, place cooking first, keep serving controls together, put required recipe details before the optional story, and keep profile measurement explanations available on demand. Before/after screenshots and the internal review record remain in the ignored `_internal_notes/` directory.

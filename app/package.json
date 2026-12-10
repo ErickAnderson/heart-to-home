@@ -7,12 +7,14 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build && node scripts-cache.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --experimental-vm-modules --test tests/*.test.js"
+    "test": "node --experimental-vm-modules --test tests/*.test.js",
+    "test:e2e": "node scripts-e2e.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@resvg/resvg-js": "^2.6.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
