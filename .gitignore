@@ -1,0 +1,21 @@
+# Private planning and brainstorm documents
+/_internal_notes/
+
+# Separate checkout used only to publish the old prototype
+/prototype-site/
+
+# Local dependencies and build output
+**/node_modules/
+**/dist/
+**/.DS_Store
+
+# Local environment and credentials (keep the safe setup template)
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Supabase generated local state
+**/supabase/.temp/
+**/supabase/.branches/

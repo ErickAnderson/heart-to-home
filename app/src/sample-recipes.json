@@ -1,0 +1,135 @@
+{
+  "pasta": {
+    "name": "Lemon & basil pasta",
+    "author": "Tara",
+    "time": "25 min",
+    "photo": "pasta.jpg",
+    "story": "The recipe we always come back to when everyone stays for dinner.",
+    "ingredients": [
+      "400 g pasta",
+      "2 cups fresh basil",
+      "1 lemon, zest and juice",
+      "60 g Parmesan",
+      "4 tbsp olive oil",
+      "200 g cherry tomatoes"
+    ],
+    "steps": [
+      "Cook the pasta in salted water until just tender. Save 240 ml pasta water.",
+      "Blend basil, Parmesan, olive oil and lemon zest. Loosen with a splash of pasta water.",
+      "Toss with pasta and halved tomatoes. Add lemon juice to taste and serve."
+    ]
+  },
+  "pancakes": {
+    "name": "Sandy’s Sunday pancakes",
+    "author": "Sandy",
+    "time": "20 min",
+    "photo": "pancakes.jpg",
+    "story": "“Our Sunday rule: nobody makes plans until the pancakes are gone.”",
+    "ingredients": [
+      "200 g flour",
+      "2 eggs",
+      "250 ml milk",
+      "1 tbsp sugar",
+      "1 tsp baking powder",
+      "150 g berries"
+    ],
+    "steps": [
+      "Whisk the flour, sugar and baking powder together.",
+      "Beat in the eggs and milk until just combined.",
+      "Cook small ladles in a warm pan. Flip when bubbles appear, then serve with berries."
+    ]
+  },
+  "toast": {
+    "name": "The good toast",
+    "author": "Haley",
+    "time": "10 min",
+    "photo": "toast.jpg",
+    "story": "“The breakfast that somehow became our favourite dinner.”",
+    "ingredients": [
+      "4 slices sourdough",
+      "2 avocados",
+      "4 eggs",
+      "1 lemon",
+      "Salt and pepper"
+    ],
+    "steps": [
+      "Toast the sourdough until golden.",
+      "Mash the avocado with lemon, salt and pepper.",
+      "Cook the eggs your favourite way and pile everything onto the toast."
+    ]
+  },
+  "christmas": {
+    "name": "Christmas gingerbread cookies",
+    "author": "Sandy",
+    "time": "1 hr 15 min",
+    "photo": "christmas-gingerbread.jpg",
+    "yield": "Makes about 24 cookies",
+    "diet": "Christmas baking",
+    "story": "“A tray for the table and a tin to give away. Decorating them together is half the fun.”",
+    "ingredients": [
+      "350 g plain flour",
+      "125 g softened butter",
+      "100 g brown sugar",
+      "150 g golden syrup",
+      "1 egg",
+      "2 tsp ground ginger",
+      "1 tsp cinnamon",
+      "1 tsp bicarbonate of soda",
+      "150 g icing sugar",
+      "2–3 tsp water, plus more as needed"
+    ],
+    "steps": [
+      "Beat the butter and brown sugar until creamy. Mix in the golden syrup and egg.",
+      "Stir together flour, ginger, cinnamon and bicarbonate of soda, then mix into the butter mixture to form a dough. Cover and chill for 30 minutes.",
+      "Heat the oven to 180°C conventional. Roll the dough about 5 mm thick on a lightly floured surface, cut out festive shapes and arrange on lined trays with space between them.",
+      "Bake for 10–12 minutes until the edges are lightly golden. Let the cookies firm up on the trays, then cool completely on a rack.",
+      "Mix icing sugar with water a little at a time until thick enough to pipe. Decorate the cooled cookies and let the icing set before packing."
+    ]
+  },
+  "poutine": {
+    "name": "Canadian poutine",
+    "author": "Haley",
+    "time": "55 min",
+    "photo": "poutine.jpg",
+    "yield": "Serves 4",
+    "diet": "Canadian comfort food",
+    "story": "“Crisp fries, squeaky cheese curds and plenty of hot gravy. Best shared straight away, with extra napkins.”",
+    "ingredients": [
+      "1 kg potatoes, cut into fries",
+      "3 tbsp neutral oil",
+      "250 g fresh cheese curds",
+      "30 g butter",
+      "30 g plain flour",
+      "500 ml beef stock",
+      "Salt and black pepper"
+    ],
+    "steps": [
+      "Heat the oven to 220°C conventional. Rinse the cut potatoes, dry thoroughly and toss with oil and a little salt. Spread in a single layer on two baking trays.",
+      "Bake for 35–45 minutes, turning halfway, until golden and crisp.",
+      "Meanwhile melt the butter in a saucepan. Whisk in the flour and cook for 2 minutes. Gradually whisk in the beef stock, then simmer for 5–8 minutes until thickened. Season to taste.",
+      "Divide the hot fries between bowls, scatter with cheese curds and pour over piping-hot gravy. Serve immediately. This is an oven-fries version of the Canadian classic."
+    ]
+  },
+  "brigadeiro": {
+    "name": "Brazilian brigadeiro",
+    "author": "Erick",
+    "time": "1 hr 15 min",
+    "photo": "brazilian-brigadeiro.jpg",
+    "yield": "Makes about 20",
+    "diet": "Brazilian dessert",
+    "story": "A little taste of Brazil to share around the table. Chocolate sprinkles on every bite.",
+    "ingredients": [
+      "395 g sweetened condensed milk",
+      "20 g butter, plus a little for greasing",
+      "25 g unsweetened cocoa powder",
+      "100 g chocolate sprinkles"
+    ],
+    "steps": [
+      "Combine the condensed milk, butter and sifted cocoa in a heavy-bottomed saucepan.",
+      "Cook over low heat for 10–15 minutes, stirring constantly and scraping the base and sides, until thick and the mixture pulls away from the bottom of the pan.",
+      "Spread onto a lightly buttered plate. Cool completely, then chill until firm enough to roll, about 45 minutes.",
+      "Lightly butter your hands. Scoop small, evenly sized portions and roll into balls.",
+      "Roll each ball in chocolate sprinkles and place in small paper cases. Keep refrigerated until ready to share."
+    ]
+  }
+}

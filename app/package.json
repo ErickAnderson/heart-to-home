@@ -1,0 +1,21 @@
+{
+  "name": "heart-to-home",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build && node scripts-cache.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --experimental-vm-modules --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.0.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.0.1",
+    "vite": "^7.0.0"
+  }
+}
