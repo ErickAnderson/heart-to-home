@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {createClient} from '@supabase/supabase-js';
+test('real signed-in URL import returns a reviewable recipe and rejects unsafe hosts',{skip:process.env.TEST_BACKEND!=='1'},async()=>{const s=JSON.parse(execFileSync('supabase',['status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));const client=createClient(s.API_URL,s.ANON_KEY,{auth:{persistSession:false}});const {error}=await client.auth.signUp({email:'import-'+Date.now()+'@example.com',password:'Local-test-password-2026'});assert.ifError(error);
+ const result=await client.functions.invoke('import-recipe',{body:{url:'https://ohsheglows.com/in-the-buff-smoothie-bowl/'}});if(result.error){const details=await result.error.context?.text();assert.fail(details||result.error.message);}assert.ok(result.data.recipe.title.toLowerCase().includes('smoothie'));assert.ok(result.data.recipe.ingredients.length>2);assert.ok(result.data.recipe.source_url.includes('ohsheglows.com'));
+ const invalid=await client.functions.invoke('import-recipe',{body:{url:'http://127.0.0.1:54421/'}});assert.ok(invalid.error);
+ await client.auth.signOut();
+});

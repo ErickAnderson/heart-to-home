@@ -1,0 +1,11 @@
+import {test,expect} from '@playwright/test';
+import {execFileSync} from 'node:child_process';import {createClient} from '@supabase/supabase-js';
+import {fileURLToPath} from 'node:url';
+const s=JSON.parse(execFileSync('supabase',['status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+for(const ext of ['pdf','png','jpg'])test('extract '+ext+' into an editable private review draft',async({page})=>{
+ const client=createClient(s.API_URL,s.ANON_KEY,{auth:{persistSession:false}}),email='file-'+ext+'-'+Date.now()+'@example.com',password='Local-test-password-2026';const {data,error}=await client.auth.signUp({email,password});if(error)throw error;const {data:book}=await client.from('cookbooks').insert({name:'File import',owner_id:data.user.id}).select().single();
+ try{await page.goto('/');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.locator('#auth-form').getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('.welcome')).toBeVisible();await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+ await page.locator('#recipe-import-file').setInputFiles({name:'unsupported.txt',mimeType:'text/plain',buffer:Buffer.from('text')});await page.getByRole('button',{name:'Import from file',exact:true}).click();await expect(page.locator('#import-status')).toContainText('Choose a PDF, PNG or JPG/JPEG');
+ await page.locator('#recipe-import-file').setInputFiles(fileURLToPath(new URL('./fixtures/recipe.'+ext,import.meta.url)));await page.getByRole('button',{name:'Import from file',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible({timeout:60000});await expect(page.getByLabel('Recipe name',{exact:true})).toHaveValue(/Sunday Pancakes/i);await expect(page.locator('.ingredient-editor-row')).toHaveCount(3);await expect(page.getByRole('button',{name:'Publish',exact:true})).toBeVisible();const {data:drafts}=await client.from('recipes').select().eq('status','draft');expect(drafts).toHaveLength(1);expect(drafts[0].ingredients[0].ingredient.toLowerCase()).toContain('flour');
+ }finally{await client.from('cookbooks').delete().eq('id',book.id);}
+});

@@ -8,10 +8,15 @@
     "build": "vite build && node scripts-cache.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --experimental-vm-modules --test tests/*.test.js",
-    "test:e2e": "node scripts-e2e.mjs"
+    "test:e2e": "node scripts-e2e.mjs",
+    "dev:backend": "vite --mode backend --host 127.0.0.1 --port 5175 --strictPort",
+    "test:backend": "TEST_BACKEND=1 node --test tests/backend.test.js tests/import-url.test.js",
+    "test:e2e:backend": "E2E_BACKEND=1 node scripts-e2e.mjs --config playwright.backend.config.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.0.0"
+    "@supabase/supabase-js": "^2.0.0",
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

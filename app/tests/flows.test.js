@@ -28,14 +28,14 @@ test('local recipe/profile/comment/grocery/cooking flows persist through reopeni
  assert.equal(a.w.document.querySelectorAll('.recipe-card').length,6);
  await a.route('#profile','#profile-form');await a.submit('#profile-form',{name:'Erick',city:'Indaiatuba',country:'BR',measurements:'kitchen',temperature:'f'});await a.wait(()=>a.q('#notice').textContent==='Profile saved.');
  assert.equal((await a.api.select('profiles',{id:(await a.api.user()).id}))[0].temperature,'f');
- await a.route('#edit','#recipe-form');await a.submit('#recipe-form',{title:'Family test cake',ingredients:'120 g flour\n2 eggs',steps:'Mix.\nBake at 180°C.',servings:'4',yield_unit:'servings',story:'A family memory',tags:'Baking'});
+ await a.route('#edit','#recipe-form');a.q('[data-part=ingredient]').value='flour';a.q('[data-part=amount]').value='120';a.q('[data-part=unit]').value='g';await a.submit('#recipe-form',{title:'Family test cake',steps:'Mix.\nBake at 180°C.',servings:'4',yield_unit:'servings',story:'A family memory',tags:'Baking'});
  await a.wait(()=>a.q('#comment-form'));assert.equal(a.q('h1').textContent,'Family test cake');
- a.q('[data-action=more]').click();assert.ok(a.q('#ingredient-list').textContent.includes('1.25 cups'));
+ a.q('[data-action=more]').click();assert.ok(a.q('#ingredient-list').textContent.includes('150 g flour'));
  a.q('[data-action=cook]').click();await a.wait(()=>a.q('#cook-dialog').open);a.q('[data-action=next]').click();await a.wait(()=>!a.q('[data-action=next]').disabled);assert.ok(a.q('#cook-text').textContent.includes('356 °F'));a.q('[data-action=next]').click();await a.wait(()=>!a.q('#cook-dialog').open);
  await a.submit('#comment-form',{body:'<script>alert(1)</script> Delicious!'});await a.wait(()=>a.q('.comment'));assert.equal(a.q('.comment script'),null);assert.ok(a.q('.comment time').getAttribute('datetime'));
- a.q('[data-action=add-groceries]').click();await a.wait(()=>a.q('#grocery-form'));assert.ok(a.q('.grocery-row').textContent.includes('1.25 cups'));
+ a.q('[data-action=add-groceries]').click();await a.wait(()=>a.q('#grocery-form'));assert.ok(a.q('.grocery-row').textContent.includes('1 1/4 cups'));
  const input=a.q('[data-grocery]');input.checked=true;input.dispatchEvent(new a.w.Event('change',{bubbles:true}));await a.wait(()=>!input.disabled);
- const recipe=(await a.api.select('recipes')).find(r=>r.title==='Family test cake');assert.equal(recipe.ingredients[0],'120 g flour');
+ const recipe=(await a.api.select('recipes')).find(r=>r.title==='Family test cake');assert.equal(recipe.ingredients[0].ingredient,'flour');assert.equal(recipe.ingredients[0].amount,'120');
  const b=await app(factory);try{assert.equal(b.w.document.querySelectorAll('.recipe-card').length,7);assert.equal((await b.api.select('comments',{recipe_id:recipe.id})).length,1);assert.equal((await b.api.select('groceries')).filter(x=>x.checked).length,1);await b.api.put('recipes',{id:recipe.id,title:'Edited cake'},true,1);await assert.rejects(b.api.put('recipes',{id:recipe.id,title:'Stale cake'},true,1));}finally{b.dom.window.close();}
  }finally{a.dom.window.close();}
 });

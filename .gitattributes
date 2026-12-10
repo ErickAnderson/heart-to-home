@@ -1,0 +1,2 @@
+# Test PDF fixtures include format-required xref whitespace; handle PDFs as binary.
+*.pdf binary

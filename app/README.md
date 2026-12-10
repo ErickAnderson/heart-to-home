@@ -20,7 +20,7 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 
 - Phone-first cookbook navigation, desktop layout, recipe photography and existing plum/butter identity.
 - Create and switch cookbooks; create/edit/delete recipes; stories, photos, source credit, tags, search and favourites.
-- Recipe drafts saved separately per account, cookbook and recipe on the current device.
+- Private drafts saved to the signed-in uploader’s account, with My drafts and an explicit Publish action. No browser-only draft substitute is used.
 - Profile name, photo, city/town and country; location is displayed as `Erick — Indaiatuba 🇧🇷` beside contributions.
 - Personal ingredient preferences: **Grams & mL** / **Cups & spoons**, separate **°C / °F** oven setting. No country-based defaults. Approximate 240 mL cups, 15 mL tablespoons and 5 mL teaspoons; known ingredient densities only. Unknown weights remain weights.
 - Serving/yield scaling, including cookies/pieces, ranges and unquantified ingredients. Original quantities remain unchanged; cooking times aren't scaled.
@@ -31,13 +31,13 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 - Duplicate recipes; export cookbook JSON without private photos; import exported cookbook JSON. Structured Recipe JSON can fill an editable recipe draft.
 - Install manifest/icons, relative build paths and application-shell service worker. Private API data and photos are **not** cached. Offline recipe reading/editing is not implemented.
 
-## Prepared shared-account mode — test later
+## Shared-account mode — tested locally
 
 A Supabase adapter and SQL migration implement email/password registration, confirmation, login, password reset, Google OAuth, profile persistence, private cookbook membership, editor/viewer roles, expiring/revocable invitations, private image uploads, comments, shared groceries and favourites. Shared lists/comments refresh about every 15 seconds while idle. Recipe edits use a revision check to reject stale saves.
 
 Cookbook keepers can create/revoke anonymous recipe links. Shared views expose recipe text and contributor name, excluding profile location, scans, photos, comments and member information. Public links cannot retract printouts or copies already made.
 
-These flows are implemented but **not verified against a running Supabase project or Google provider yet**, per the decision to defer infrastructure. Local mode is the tested experience today. Never treat it as secure shared hosting.
+Email/password accounts, recipe ownership rules, private drafts, publication, URL/PDF/image imports and shared-link reads have now been tested against the dedicated local Supabase stack. Google OAuth and a hosted production backend are still unconfigured. Local-review mode remains a separate single-browser experience, with account-dependent editing/import/draft operations gated until real sign-in is connected.
 
 When ready to test shared accounts locally:
 
@@ -64,7 +64,7 @@ Before release: validate migrations and cross-family database/storage isolation;
 
 ## Remaining planned work
 
-- Automatic website extraction, pasted prose parsing and handwriting/photo text recognition. Photo upload and manual transcription work; Recipe JSON import works. No arbitrary URL proxy is introduced.
+- Broader website support and better handwriting recognition. Supported structured recipe websites, pasted recipe text, PDF text/scanned pages and image OCR are implemented with mandatory review. The URL fetcher uses a publisher allowlist, not an arbitrary URL proxy.
 - Keep the original card as an attachment separate from the recipe cover photo.
 - Rich ingredient sections/reordering, per-item grocery editing/categories/merging, recovery/undo for deletions.
 - Owner transfer, custom cookbook covers, account deletion with contribution/ownership handling.
@@ -123,3 +123,37 @@ npm run test:e2e
 The E2E command starts its own server on port 5174 and closes it after the tests. It checks 320px and 390px phone viewports plus desktop, covering navigation, search, recipe actions, serving adjustments, full-screen cooking, comments, groceries, profile preferences, and recipe creation/editing. It also captures the main screens for visual review and checks for horizontal overflow and controls obscured by bottom navigation. These are Chromium emulations; physical iPhone/Android testing and connected authentication remain separate checks.
 
 Mobile UX refinements group recipe tools into a menu, place cooking first, keep serving controls together, put required recipe details before the optional story, and keep profile measurement explanations available on demand. Before/after screenshots and the internal review record remain in the ignored `_internal_notes/` directory.
+
+## Tara’s review changes — 10 December 2026
+
+Recipe cards now have a **Metric / Home** display toggle. Each opens in its saved original measurement mode, independent of the profile’s grocery preference. The source recipe stays unchanged. Metric quantities use sensible rounded numbers; Home uses kitchen fractions. Known ingredient densities distinguish flour, butter, sugar and other supported ingredients; unknown weight-to-volume equivalents retain the original unit. A cup is 240 mL, tablespoon 15 mL and teaspoon 5 mL. Oven preference remains separate.
+
+Ingredients are structured rows: ingredient, amount (including fractions), unit and preparation notes. Existing free-text rows still load, and are converted into rows in the editor without overwriting source records just by viewing them.
+
+**Authenticated features use real accounts, not the local-review identity:**
+
+- Only the recipe author can edit, including by direct editor URL; the cookbook keeper/admin can delete published member recipes but cannot edit them. Database RLS enforces these rules.
+- URL, PDF, PNG and JPG/JPEG imports create private database drafts. Only the uploader sees and edits them. **My drafts** survives sign-out/reload, and **Publish** makes the corrected recipe visible in the family cookbook. Incomplete/failed extraction stays reviewable or offers manual entry.
+- The signed-in URL import function supports Oh She Glows, Allrecipes, BBC Good Food, Sally’s Baking Addiction, Budget Bytes, RecipeTin Eats, Minimalist Baker, Serious Eats and Food Network when they expose structured recipe data. Redirects stay inside this publisher list; other sites offer pasted text/manual entry. This is not a universal website importer.
+- PDF text is extracted on the device, with OCR for scanned pages. Image OCR also runs on the device. Initial OCR downloads its engine/language files; readable English printed recipes work best. PDFs are limited to 10 pages and uploads to 10 MB. Every result must be reviewed.
+- Family cookbooks remain private. Logged-out viewing works only for active shared links to published recipes. Drafts cannot be shared publicly.
+
+The GitHub Pages build still has **no hosted backend credentials**. It exposes the non-account features and clearly gates ownership/private-draft operations until a real backend is connected. Nothing is simulated with temporary users or browser-only permissions.
+
+### Local account-backed testing
+
+The project now uses a dedicated local Supabase project `heart-to-home` on ports **54421–54429**, avoiding other projects on the standard ports. A real local database and Auth were used to test RLS, author/admin/other-user permissions, private drafts, publication and link access. Google OAuth still requires Google provider credentials; email/password local sign-in works without that provider.
+
+1. `supabase start` and `supabase migration up` from `app/`.
+2. Put the local API URL and anon/public key from `supabase status` into an ignored `.env.backend` file using the names in `.env.example`. Do not use a service-role key.
+3. `supabase functions serve import-recipe` in a separate terminal.
+4. `npm run dev:backend` opens the real account-backed app at `http://localhost:5175`.
+5. `npm run test:backend` tests real Auth/data permissions and the live Oh She Glows import. `npm run test:e2e:backend` tests ownership, private review/publication and PDF/image imports through the browser. These create disposable test accounts in this dedicated local project.
+
+Local Auth uses the CLI's development email settings. Before a hosted rollout, configure email confirmation/delivery, Google, redirect URLs and the Edge Function, and apply all migrations. The Pages workflow continues running the non-backend tests; backend tests must run against an actual prepared stack.
+
+### Readable links and indexing
+
+Recipes now have stable readable slugs, for example `#recipe/brazilian-brigadeiro`. Duplicate names receive a numeric suffix. Renaming retains the slug, and existing UUID recipe/edit URLs remain accepted. Shared links contain the readable recipe slug plus their private token; old token-only links still work. Recipe-specific browser titles are set.
+
+GitHub Pages still uses hash navigation, so these are usability improvements rather than a claim of crawlable SEO pages. Private family recipes and bearer-token shared links are deliberately marked `noindex, nofollow`. A future intentionally public recipe catalogue would need clean public paths and generated/server-rendered metadata; it is not enabled here.

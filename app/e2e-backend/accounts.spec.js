@@ -1,0 +1,29 @@
+import {test,expect} from '@playwright/test';
+import {execFileSync} from 'node:child_process';
+import {createClient} from '@supabase/supabase-js';
+const s=JSON.parse(execFileSync('supabase',['status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+const api=()=>createClient(s.API_URL,s.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+async function account(name){const email='e2e-'+name+'-'+Date.now()+'@example.com',password='Local-test-password-2026';const client=api();const {data,error}=await client.auth.signUp({email,password,options:{data:{name}}});if(error)throw error;return {client,email,password,id:data.user.id};}
+async function signIn(page,user){await page.goto('/');await page.getByLabel('Email',{exact:true}).fill(user.email);await page.getByLabel('Password',{exact:true}).fill(user.password);await page.locator('#auth-form').getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('.welcome h1')).toBeVisible();}
+async function row(page,index,name,amount,unit,notes=''){const r=page.locator('.ingredient-editor-row').nth(index);await r.locator('[data-part=ingredient]').fill(name);await r.locator('[data-part=amount]').fill(amount);await r.locator('[data-part=unit]').selectOption(unit);await r.locator('[data-part=notes]').fill(notes);}
+test('signed-in owner controls recipes; admin cannot edit; imports remain private until Publish',async({browser})=>{
+ const owner=await account('Author'),admin=await account('Admin');
+ const {data:book,error}=await admin.client.from('cookbooks').insert({name:'Family E2E',owner_id:admin.id}).select().single();if(error)throw error;
+ const {data:invite}=await admin.client.from('invites').insert({cookbook_id:book.id,role:'editor'}).select().single();await owner.client.rpc('accept_invite',{invite_token:invite.token});
+ const ownerContext=await browser.newContext(),adminContext=await browser.newContext();const page=await ownerContext.newPage(),adminPage=await adminContext.newPage();
+ try{
+ await signIn(page,owner);await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByLabel('Recipe name',{exact:true}).fill('Butter biscuits');await row(page,0,'butter','100','g','softened');await page.getByRole('button',{name:'Add ingredient',exact:true}).click();await row(page,1,'flour','1/3','cup');await page.getByLabel('Instructions · one step per line').fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Save recipe',exact:true}).click();
+ await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.locator('#ingredient-list')).toContainText('100 g butter, softened');
+ await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1/2 cup butter');await expect(page.locator('#ingredient-list')).toContainText('1/3 cup flour');
+ await page.getByLabel('Metric',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('40 g flour');
+ const recipeURL=page.url();const {data:stored}=await owner.client.from('recipes').select().eq('title','Butter biscuits').single();await page.goto(recipeURL.replace('butter-biscuits',stored.id));await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await page.getByText('Recipe tools',{exact:true}).click();await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toBeVisible();
+ await signIn(adminPage,admin);await adminPage.goto(recipeURL);await adminPage.getByText('Recipe tools',{exact:true}).click();await expect(adminPage.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await expect(adminPage.getByRole('button',{name:'Delete recipe',exact:true})).toBeVisible();
+ await adminPage.goto(recipeURL.replace('#recipe/','#edit/'));await expect(adminPage.locator('#recipe-form')).toHaveCount(0);await expect(adminPage.locator('main')).toContainText('Only the person');
+ await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.locator('#import-url').fill('https://ohsheglows.com/in-the-buff-smoothie-bowl/');await page.getByRole('button',{name:'Import from link',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Publish',exact:true})).toBeVisible();await page.screenshot({path:'test-results/import-review-mobile.png',fullPage:true});const reviewURL=page.url();
+ const {data:drafts}=await owner.client.from('recipes').select().eq('status','draft');expect(drafts).toHaveLength(1);const draft=drafts[0];
+ const {data:hidden}=await admin.client.from('recipes').select().eq('id',draft.id);expect(hidden).toHaveLength(0);
+ await page.getByRole('link',{name:'My drafts',exact:true}).click();await expect(page.locator('.draft-card')).toHaveCount(1);await page.reload();await expect(page.locator('.draft-card')).toHaveCount(1);await page.goto(reviewURL);await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page).toHaveURL(/#recipe\/in-the-buff/);await expect(page.getByRole('link',{name:/Source:/})).toHaveAttribute('href',/ohsheglows.com/);
+ const {data:link}=await admin.client.from('recipe_links').insert({recipe_id:draft.id}).select().single();const guestContext=await browser.newContext();const guest=await guestContext.newPage();await guest.goto(page.url().replace(/#.*$/,'#shared/'+draft.slug+'/'+link.token));await expect(guest.locator('h1')).toHaveText(draft.title);await expect(guest.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await guest.getByLabel('Metric',{exact:true}).check();await expect(guest.locator('#ingredient-list')).toBeVisible();await guestContext.close();
+ const {data:visible}=await admin.client.from('recipes').select().eq('id',draft.id);expect(visible).toHaveLength(1);
+ }finally{await admin.client.from('cookbooks').delete().eq('id',book.id);await ownerContext.close();await adminContext.close();}
+});
