@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+const background=locator=>locator.evaluate(el=>getComputedStyle(el).backgroundColor);
+test('buttons provide hover or touch feedback, visible focus and correct cursors',async({page},testInfo)=>{
+ await page.goto('/');await page.getByRole('link',{name:'Your profile',exact:true}).click();
+ const primary=page.getByRole('button',{name:'Save profile',exact:true});await primary.scrollIntoViewIfNeeded();
+ await expect(primary).toHaveCSS('cursor','pointer');const rest=await background(primary);
+ if(testInfo.project.name==='desktop'){
+  for(const control of [primary,page.getByRole('button',{name:'Download cookbook recipes',exact:true}),page.getByRole('link',{name:'Our people',exact:true})]){
+   await page.mouse.move(0,0);const before=await background(control);await control.hover();await expect.poll(()=>background(control)).not.toBe(before);
+  }
+  await primary.hover();await page.mouse.down();await expect.poll(()=>primary.evaluate(el=>el.matches(':active'))).toBe(true);await expect.poll(()=>background(primary)).not.toBe(rest);await page.mouse.move(0,0);await page.mouse.up();
+  await primary.focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');await expect.poll(()=>primary.evaluate(el=>el.matches(':focus-visible'))).toBe(true);await expect(primary).toHaveCSS('outline-width','3px');
+ }else{
+  expect(await page.evaluate(()=>matchMedia('(hover: hover)').matches)).toBe(false);
+  const client=await page.context().newCDPSession(page),box=await primary.boundingBox();
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+  await expect.poll(()=>background(primary)).not.toBe(rest);await page.screenshot({path:testInfo.outputPath('pressed-state.png')});
+  await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await expect.poll(()=>background(primary)).toBe(rest);
+ }
+ await primary.evaluate(el=>el.disabled=true);await expect(primary).toHaveCSS('cursor','not-allowed');await expect(primary).toHaveCSS('opacity','0.5');await primary.evaluate(el=>el.disabled=false);
+ await expect(page.getByLabel('Country',{exact:true})).toHaveCSS('cursor','pointer');
+ await page.getByRole('link',{name:'Our people',exact:true}).click();const remove=page.getByRole('button',{name:'Remove Tara from cookbook',exact:true});await remove.scrollIntoViewIfNeeded();await expect(remove).toHaveCSS('cursor','pointer');
+ if(testInfo.project.name==='desktop'){const before=await background(remove);await remove.hover();await expect.poll(()=>background(remove)).not.toBe(before);await page.screenshot({path:testInfo.outputPath('hover-state.png')});}
+});

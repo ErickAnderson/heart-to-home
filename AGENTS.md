@@ -17,3 +17,4 @@
 - Use at least 44px targets for primary actions, clear spacing between destructive and routine controls, visible focus states, and existing permission/confirmation checks.
 - Keep native select pickers visibly distinct from text inputs; numeric controls need visible increment/decrement affordances while fraction quantities remain editable.
 - Review profile/account, people/invitations, editor, recipe, groceries and signed-out/shared views when auditing UI consistency. Verify 320px and 390px screens plus desktop; check overflow, long names and keyboard access.
+- Every interactive control needs deliberate default, hover (fine pointers), pressed/active (touch and mouse), keyboard-focus and disabled states. Share hover/pressed colors where appropriate; do not rely on hover to communicate functionality on phones. Use pointer cursors for enabled actions/pickers and not-allowed cursors for disabled controls. Respect reduced motion and avoid hover-only actions.
