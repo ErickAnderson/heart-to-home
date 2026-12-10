@@ -177,3 +177,9 @@ Create an account on the website, create a cookbook, then use **Our people → C
 This test starts a temporary app server on port 5176 and uses the actual hosted API. It requires the `.env.hosted` URL to match the linked project. It creates disposable test users, a cookbook and photos, checks email/password login, profile persistence, copied invitations, recipes, comments, groceries, private drafts, author/admin permissions, private storage and authenticated URL imports, then removes only its own test records/files. Cleanup uses the authenticated CLI, and the browser uses only the public key. The command is intentionally separate from normal CI and local-review tests.
 
 Before enabling Google or recovery in the UI, configure the matching provider/email delivery, then set the corresponding repository feature variable to `true` and redeploy. Email confirmation is controlled separately in Supabase Auth. This setup sends no confirmation, invite or comment emails.
+
+## Pilot sample recipes
+
+Migration `202612100007_sample_recipes.sql` adds the six prototype recipes to the existing private **Family cookbook** owned by **Erick**: lemon/basil pasta, Sunday pancakes, avocado/egg toast, Christmas gingerbread cookies, Canadian poutine and Brazilian brigadeiro.
+
+The seed uses structured ingredients, original quantities/yields, stories and the bundled sample photos. The cookbook's real owner owns the records; original demo contributors are credited in the stories. It creates no placeholder accounts or public links. Existing recipe titles in that cookbook are skipped without editing their content. On an empty database it skips the optional pilot data; ambiguous matching cookbooks stop the migration rather than choosing one arbitrarily.
