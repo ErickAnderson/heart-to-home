@@ -2,6 +2,10 @@
 
 A friendship cookbook, designed for phones and the web.
 
+[Open the app](https://erickanderson.github.io/heart-to-home/)
+
+The website currently uses local-review mode: each visitor’s recipes and settings stay in their own browser.
+
 ## Run the PWA locally
 
 ```sh

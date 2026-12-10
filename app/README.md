@@ -100,8 +100,8 @@ gh variable set PAGES_ENABLED --body true --repo ErickAnderson/heart-to-home
 gh workflow run pages.yml --repo ErickAnderson/heart-to-home
 ```
 
-Expected URL after successful deployment: `https://erickanderson.github.io/heart-to-home/`.
+Website URL: `https://erickanderson.github.io/heart-to-home/`.
 
 This deploys **local-review mode** intentionally. Each visitor gets their own device/browser data; Google login and shared family data require connecting and testing the backend first. The banner remains visible. The workflow does not include backend keys. Later, add the public backend configuration at build time only after its database permissions and authentication have been verified.
 
-GitHub rejected Pages setup for this private repository on the current plan. Publishing requires either an eligible paid plan while keeping the repository private, or explicit owner approval to make the source repository public. No visibility changes or plan purchases were made.
+The owner approved making the repository public. GitHub Pages is enabled with GitHub Actions, and `PAGES_ENABLED=true` is set. Successful pushes to `main` now publish the app automatically. Private planning notes remain excluded by `.gitignore`.
