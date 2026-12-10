@@ -85,3 +85,23 @@ Before release: validate migrations and cross-family database/storage isolation;
 The build output is `dist/`. Hash-based navigation and relative assets support static hosts and repository subpaths; no hosting or publishing has been configured. Local review data is not automatically migrated to a later shared database; export/import recipes to move them.
 
 Sample photo credits: see `public/photo-credits.html`. daisyUI CSS is MIT licensed. Package versions are pinned in `package-lock.json`.
+
+## GitHub Pages
+
+The repository includes `.github/workflows/pages.yml`. Every push to `main` runs the tests, creates the static build and checks that its assets work under `/heart-to-home/`. Only `app/dist` is published; source notes and the old prototype are not part of the website.
+
+Publication is gated by the repository Actions variable `PAGES_ENABLED=true`. Until that variable is set, the workflow tests/builds successfully and skips deployment.
+
+Initial setup, once the repository's plan/visibility permits Pages:
+
+```sh
+gh api repos/ErickAnderson/heart-to-home/pages -X POST -f build_type=workflow
+gh variable set PAGES_ENABLED --body true --repo ErickAnderson/heart-to-home
+gh workflow run pages.yml --repo ErickAnderson/heart-to-home
+```
+
+Expected URL after successful deployment: `https://erickanderson.github.io/heart-to-home/`.
+
+This deploys **local-review mode** intentionally. Each visitor gets their own device/browser data; Google login and shared family data require connecting and testing the backend first. The banner remains visible. The workflow does not include backend keys. Later, add the public backend configuration at build time only after its database permissions and authentication have been verified.
+
+GitHub rejected Pages setup for this private repository on the current plan. Publishing requires either an eligible paid plan while keeping the repository private, or explicit owner approval to make the source repository public. No visibility changes or plan purchases were made.
