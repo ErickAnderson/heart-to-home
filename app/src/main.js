@@ -153,7 +153,14 @@ window.addEventListener('online',()=>{if($('#connection'))$('#connection').hidde
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseWake();else if($('#cook-dialog')?.open)keepAwake();});
 if(api.client){api.client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')setTimeout(()=>go('#recovery'),0);else if(event==='SIGNED_IN'&&me&&session?.user?.id!==me.id){offlineGeneration++;setTimeout(()=>offline.clearOffline().then(()=>boot()).catch(err=>notice(err.message)),0);}else if(event==='SIGNED_OUT'){offlineGeneration++;me=null;offlineMode=false;offlineSnapshot=null;closeFeatureDialog();offline.clearOffline().catch(()=>{});clearInterval(poll);authPage();}});}
 if(location.hash.startsWith('#invite/'))localStorage.setItem('hth-pending-invite',location.hash.split('/')[1]);
-if('serviceWorker'in navigator&&import.meta.env.PROD)navigator.serviceWorker.register(base+'sw.js').catch(()=>notice('Home-screen offline support could not be enabled.'));
+if('serviceWorker'in navigator&&import.meta.env.PROD){
+ // A fully cached upgrade reloads existing clients onto its matching assets.
+ if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  const dirty=[...root.querySelectorAll('form input,form textarea,form select')].some(el=>el.type==='file'?el.files.length:el.type==='checkbox'||el.type==='radio'?el.checked!==el.defaultChecked:el.tagName==='SELECT'?[...el.options].some(option=>option.selected!==option.defaultSelected):el.value!==el.defaultValue);
+  if(dirty)notice('An app update is ready. Save your changes, then reopen the app.');else location.reload();
+ },{once:true});
+ navigator.serviceWorker.register(base+'sw.js').catch(()=>notice('Home-screen offline support could not be enabled.'));
+}
 boot();
 
 async function sharedPage(token){
