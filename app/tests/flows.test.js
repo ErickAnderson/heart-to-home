@@ -11,18 +11,18 @@ async function app(indexedDB=new IDBFactory(),hash='#book'){
  const w=dom.window;w.indexedDB=indexedDB;w.structuredClone=structuredClone;w.scrollTo=()=>{};w.confirm=()=>true;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  const context=dom.getInternalVMContext(),cache=new Map();
- async function load(name){if(cache.has(name))return cache.get(name);let m;
+ async function load(name){if(cache.has(name))return cache.get(name);const pending=(async()=>{let m;
  if(name==='@supabase/supabase-js')m=new vm.SyntheticModule(['createClient'],function(){this.setExport('createClient',()=>{throw Error('Cloud client called in local review');});},{context});
  else if(name==='lucide')m=new vm.SyntheticModule(Object.keys(lucide),function(){for(const [key,value] of Object.entries(lucide))this.setExport(key,value);},{context});
  else if(name.endsWith('.json')){const data=JSON.parse(await readFile(new URL('src/'+name.replace('./',''),root),'utf8'));m=new vm.SyntheticModule(['default'],function(){this.setExport('default',data);},{context});}
  else {let code=await readFile(new URL('src/'+name.replace('./',''),root),'utf8');code=code.replace("import './style.css';",'');m=new vm.SourceTextModule(code,{context,identifier:name,initializeImportMeta(meta){meta.env={BASE_URL:'/',PROD:false};}});}
- cache.set(name,m);return m;}
+ return m;})();cache.set(name,pending);return pending;}
  const entry=await load('./main.js');await entry.link(load);await entry.evaluate();
  const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not reach expected state: '+w.document.querySelector('#notice').textContent);};
  const q=s=>w.document.querySelector(s);await wait(()=>q('.recipe-card'));
  async function route(hash,selector){w.location.hash=hash;await wait(()=>q(selector));}
  async function submit(id,values){const f=q(id);Object.entries(values).forEach(([k,v])=>f.elements[k].value=v);f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));}
- return {w,dom,q,wait,route,submit,api:cache.get('./data.js').namespace};
+ return {w,dom,q,wait,route,submit,api:(await cache.get('./data.js')).namespace};
 }
 test('local recipe/profile/comment/grocery/cooking flows persist through reopening',async()=>{
  const factory=new IDBFactory(),a=await app(factory);

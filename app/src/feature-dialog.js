@@ -1,0 +1,5 @@
+import {icon} from './icons.js';
+let active;
+export function closeFeatureDialog(){active?.close();}
+export function featureDialog(title,html){closeFeatureDialog();const prior=document.activeElement,d=document.createElement('dialog');d.className='feature-dialog';d.innerHTML=`<div class="feature-dialog-shell"><div class="section-title"><h2 id="feature-title"></h2><button type="button" class="btn btn-outline" aria-label="Close dialog">${icon('close')}Close</button></div><div class="feature-body">${html}</div><p class="feature-status" role="status" aria-live="polite"></p></div>`;d.setAttribute('aria-labelledby','feature-title');d.querySelector('h2').textContent=title;d.querySelector('[aria-label="Close dialog"]').onclick=()=>d.close();document.body.append(d);active=d;d.addEventListener('close',()=>{d.cleanup?.();d.remove();if(active===d)active=null;if(prior?.isConnected)prior.focus();},{once:true});d.showModal();return d;}
+export function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}

@@ -26,10 +26,10 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 - Serving/yield scaling, including cookies/pieces, ranges and unquantified ingredients. Original quantities remain unchanged; cooking times aren't scaled.
 - Step-by-step cooking, ingredient reference, large controls, keyboard-accessible native dialog and screen wake request where supported.
 - Recipe comments with profile photo/initial, contributor name/location, date/time and removal of your own comments.
-- Add selected ingredients to groceries (tick pantry ingredients to exclude); combine several recipes; manual items, check/uncheck, remove purchased items. Compatible quantities are not automatically merged yet.
+- Add selected ingredients to groceries (tick pantry ingredients to exclude); combine several recipes; manual items, check/uncheck, remove purchased items. Matching ingredients merge automatically across recipes using compatible units; preparation notes stay separate. Shop by aisle and change categories per item.
 - Print recipes using current servings and measurement preferences.
 - Duplicate recipes; export cookbook JSON without private photos; import exported cookbook JSON. Structured Recipe JSON can fill an editable recipe draft.
-- Install manifest/icons, relative build paths and application-shell service worker. Private API data and photos are **not** cached. Offline recipe reading/editing is not implemented.
+- Install manifest/icons, relative build paths and application-shell service worker. Explicit **Save offline** copies support reading, cooking and PDF export, including covers and original attachments. Private API responses are never blanket-cached; offline editing is excluded.
 
 ## Shared-account mode — tested locally
 
@@ -65,12 +65,11 @@ Before release: validate migrations and cross-family database/storage isolation;
 ## Remaining planned work
 
 - Broader website support and better handwriting recognition. Supported structured recipe websites, pasted recipe text, PDF text/scanned pages and image OCR are implemented with mandatory review. The URL fetcher uses a publisher allowlist, not an arbitrary URL proxy.
-- Keep the original card as an attachment separate from the recipe cover photo.
-- Rich ingredient sections/reordering, per-item grocery editing/categories/merging, recovery/undo for deletions.
+- Recovery/undo for deletions and direct quantity editing in groceries.
 - Owner transfer, custom cookbook covers, account deletion with contribution/ownership handling.
-- Photo choices in print layouts, bulk photo export, designed cookbook PDFs.
+- Custom print layouts and bulk original-file export.
 - User-facing save retry states for imports and broader conflict handling.
-- Offline recipes, notifications, history and advanced collections remain future ideas. Meal planning is excluded.
+- Offline editing/sync, notifications, history and advanced collections remain future ideas. Meal planning is excluded.
 
 ## Structure
 
@@ -185,3 +184,24 @@ Migration `202612100007_sample_recipes.sql` adds the six prototype recipes to th
 The seed uses structured ingredients, original quantities/yields, stories and the bundled sample photos. The cookbook's real owner owns the records; original demo contributors are credited in the stories. It creates no placeholder accounts or public links. Existing recipe titles in that cookbook are skipped without editing their content. On an empty database it skips the optional pilot data; ambiguous matching cookbooks stop the migration rather than choosing one arbitrarily.
 
 Recipe-import regression coverage, real online fixture sources and local test commands are documented in [the import E2E guide](./e2e-import/README.md).
+
+
+## Keepsakes, sections, shopping and travel copies
+
+- **Originals:** open a saved recipe or its editor and choose **Add attachment**. PDF/PNG/JPG/WebP files up to 10 MB live in a private bucket, independently of the cover photo. File imports automatically retain the source beside the private draft. **Crop & rotate** creates a separate JPEG; PDFs allow page selection. The original remains downloadable and immutable. Family members can read published attachments; only the recipe author can add/crop. The author or cookbook admin can remove published originals. Public shared links never expose them.
+- **Ingredients and method:** **Add section** creates named ingredient groups. Each group has its own add control; removing a heading keeps the ingredients. **Arrange steps** supports touch/mouse drag handles and keyboard-friendly up/down buttons. Apply the order, then save the recipe.
+- **Shopping:** additions merge matching names and preparation notes. Weight and volume each normalize internally (kg/g; L/mL/cups/spoons); weights never silently merge with volumes. Uncertain ranges remain separate, purchased rows are excluded, and **Combine duplicates** handles older lists. Aisle choices persist. Database transactions serialize concurrent family additions.
+- **Offline:** choose **Save offline** on a published recipe, then **Saved offline** in the cookbook. Copies include cover images and original/edited attachments. They are scoped to the signed-in account; sign-out clears device copies. Online access checks prune copies of inaccessible/deleted recipes. An already-downloaded copy cannot be remotely revoked while its device stays disconnected. Offline views support servings, measurements, cooking and export; comments and changes need a connection. Browser storage quotas/site-data clearing can remove copies; original account data remains in Supabase.
+- **Cookbook PDF:** choose **Make cookbook PDF**, enter a title, choose recipes, and include photos/stories as desired. The downloaded A4 PDF has a branded cover, contents with page numbers, contributor/location text, ingredient sections, numbered methods, source credits and page footers. It uses original yields and your ingredient/oven preferences. Bundled OFL-licensed Noto fonts support accents and work offline. Country codes replace flag emoji in the PDF.
+
+Apply migrations `202612110001` and `202612110002` before deploying the new client. The first adds attachment metadata, private storage policies and the grocery aisle/RPC; the second canonicalizes older/fractional quantities on the server. Neither changes existing recipe contents or publication status.
+
+Additional checks (dedicated local Supabase running):
+
+```sh
+npm run test:backend
+npm run test:e2e:backend
+npm run test:e2e:pwa
+```
+
+The PWA check builds against `.env.backend`, serves a production preview on 5177, disables networking and reloads the installed service-worker shell. It verifies cached covers/originals, cooking, PDF fonts/downloads and sign-out cleanup. Backend checks exercise draft/attachment permissions, immutable originals, viewer restrictions, fractional and concurrent grocery merges, image/PDF crop-and-rotate, drag ordering and 320/390/1280px layouts. Backend/PWA artifacts stay in ignored `_internal_notes/`.

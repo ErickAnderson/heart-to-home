@@ -10,16 +10,21 @@
     "test": "node --experimental-vm-modules --test tests/*.test.js",
     "test:e2e": "node scripts-e2e.mjs",
     "dev:backend": "vite --mode backend --host 127.0.0.1 --port 5175 --strictPort",
-    "test:backend": "TEST_BACKEND=1 node --test tests/backend.test.js tests/import-url.test.js",
+    "test:backend": "TEST_BACKEND=1 node --test tests/backend.test.js tests/keepsakes-backend.test.js tests/import-url.test.js",
     "test:e2e:backend": "E2E_BACKEND=1 node scripts-e2e.mjs --config playwright.backend.config.js",
     "test:e2e:hosted": "E2E_HOSTED=1 node scripts-e2e.mjs --config playwright.hosted.config.js",
     "test:e2e:imports": "E2E_BACKEND=1 node scripts-e2e.mjs --config playwright.import.config.js",
-    "test:imports:prepare": "node scripts/prepare-import-fixtures.mjs"
+    "test:imports:prepare": "node scripts/prepare-import-fixtures.mjs",
+    "test:e2e:pwa": "node scripts-e2e-pwa.mjs"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/supabase-js": "^2.0.0",
+    "cropperjs": "^2.3.1",
     "lucide": "^1.89.0",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
+    "sortablejs": "^1.15.7",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
