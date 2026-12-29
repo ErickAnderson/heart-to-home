@@ -19,7 +19,8 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 ## Included now
 
 - Phone-first cookbook navigation, desktop layout, recipe photography and existing plum/butter identity.
-- Create and switch cookbooks; create/edit/delete recipes; stories, photos, source credit, tags, search and favourites.
+- **Cookbooks** lists owned and shared cookbooks alphabetically. Create a private cookbook or join one with an invitation link or code. Search by title, ingredient or tag across published recipes in all accessible cookbooks. Clear filters to return to the cards.
+- Open a cookbook to browse ten recipes at a time. Choose a category and sort by recently added or name. **More** opens favourites, cookbook settings, PDF export, private drafts and offline copies. Assign categories in the recipe editor using comma-separated tags.
 - Private drafts saved to the signed-in uploader’s account, with My drafts and an explicit Publish action. No browser-only draft substitute is used.
 - Profile name, photo, city/town and country; location is displayed as `Erick — Indaiatuba 🇧🇷` beside contributions.
 - Personal ingredient preferences: **Grams & mL** / **Cups & spoons**, separate **°C / °F** oven setting. No country-based defaults. Approximate 240 mL cups, 15 mL tablespoons and 5 mL teaspoons; known ingredient densities only. Unknown weights remain weights.

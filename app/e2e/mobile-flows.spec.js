@@ -3,9 +3,9 @@ async function noOverflow(page){expect(await page.evaluate(()=>document.document
 async function reachable(page,locator){await locator.scrollIntoViewIfNeeded();const b=await locator.boundingBox();const dock=await page.locator('.dock-nav').boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);expect(b.y+b.height).toBeLessThanOrEqual(dock.y+1);}
 test('recipes, cooking, groceries and comments remain usable on small screens',async({page})=>{
  const errors=[];page.on('pageerror',err=>errors.push(err.message));
- await page.goto('/');await expect(page.locator('.recipe-card')).toHaveCount(6);await noOverflow(page);
+ await page.goto('/');await expect(page.locator('.cookbook-card')).toHaveCount(1);await noOverflow(page);
  await page.getByRole('searchbox').fill('poutine');await expect(page.locator('.recipe-card:visible')).toHaveCount(1);await page.getByRole('searchbox').clear();
- await page.locator('.recipe-card a').first().click();await expect(page.locator('#ingredient-list')).toBeVisible();await noOverflow(page);
+ await page.locator('.cookbook-card').click();await expect(page.locator('.recipe-card')).toHaveCount(6);await page.locator('.recipe-card a').filter({hasText:'Lemon & basil pasta'}).click();await expect(page.locator('#ingredient-list')).toBeVisible();await noOverflow(page);
  await reachable(page,page.getByRole('button',{name:'Start cooking',exact:true}));
  await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Delete recipe',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Print recipe',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Copy recipe',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'More servings'}).click();await expect(page.locator('#amount')).toContainText('5 servings');await expect(page.locator('#ingredient-list')).toContainText('500 g pasta');

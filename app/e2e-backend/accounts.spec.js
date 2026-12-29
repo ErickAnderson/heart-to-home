@@ -93,3 +93,110 @@ test('imported entities are decoded in the saved draft and after publishing and 
   expect(await stored('published')).toEqual([step,'Serve & enjoy — <b>hot</b>.']);
  }finally{await owner.client.from('cookbooks').delete().eq('id',book.id);}
 });
+
+test('Cookbooks connects private search, invitations, filtering, pagination and recipe navigation',async({page},testInfo)=>{
+ const cook=await account('Taylor'),friend=await account('Alex');
+ const ok=async query=>{const {data,error}=await query;if(error)throw error;return data;};
+ const created=[];
+ async function create(user,name){
+  const book=await ok(user.client.from('cookbooks').insert({name,owner_id:user.id}).select().single());
+  created.push([user,book.id]);
+  return book;
+ }
+ const shelf=page.locator('.cookbook-card'),cards=page.locator('.recipe-card');
+ const category=name=>page.locator('.categories').getByRole('button',{name:new RegExp('^'+name)});
+ const action=name=>page.getByRole('button',{name,exact:true});
+ const capture=async name=>{
+  for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:width===320?740:844});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   await page.screenshot({path:testInfo.outputPath(name+'-'+width+'.png')});
+  }
+ };
+ try{
+  const own=await create(cook,'Weeknight favourites'),shared=await create(friend,'Family dinners');
+  const other=await create(friend,'Private book');
+  const recipe={author_id:friend.id,status:'published',created_at:new Date().toISOString(),ingredients:[{ingredient:'ginger',amount:'1',unit:'g',notes:''}],steps:['Mix.']};
+  await ok(friend.client.from('recipes').insert([
+   ...Array.from({length:14},(_,i)=>({...recipe,cookbook_id:shared.id,title:'Rice bowl '+(i+1),
+    tags:[i<12?'Dinner':'Lunch',i%2?'Quick':'Vegetarian'],created_at:new Date(2025,0,i+1).toISOString()})),
+   {...recipe,cookbook_id:shared.id,title:'Secret draft',status:'draft',tags:['Private']},
+   {...recipe,cookbook_id:other.id,title:'Secret soup',tags:['Hidden']}
+  ]));
+  await ok(cook.client.from('recipes').insert({...recipe,author_id:cook.id,cookbook_id:own.id,title:'Ginger tea',tags:['Drinks']}));
+  const invite=await ok(friend.client.from('invites').insert({cookbook_id:shared.id,role:'viewer'}).select().single());
+  await signIn(page,cook);
+  await expect(page.locator('h1')).toHaveText('What’s cooking, Taylor?');
+  await expect(shelf).toHaveCount(1);
+  await action('Join a cookbook').click();
+  const invitation=page.getByLabel('Invitation link or code');
+  await invitation.fill('wrong');
+  await action('Join cookbook').click();
+  await expect(page.locator('#join-book [role=alert]')).toContainText('invitation link');
+  await invitation.fill(page.url().split('#')[0]+'#invite/'+invite.token);
+  await action('Join cookbook').click();
+  await expect(page.locator('h1')).toHaveText(shared.name);
+  await expect(page.getByRole('link',{name:'Add recipe'})).toHaveCount(0);
+  await page.getByRole('link',{name:'All cookbooks'}).click();
+  await action('Create a cookbook').click();
+  await page.getByLabel('Cookbook name').fill('Baking together');
+  await action('Create cookbook').click();
+  await expect(page.locator('h1')).toHaveText('Baking together');
+  const newId=new URL(page.url()).hash.split('/')[1];
+  created.push([cook,newId]);
+  await expect(page.locator('.categories,.sort,.recipe-pages')).toHaveCount(0);
+  await capture('empty');
+  await page.getByRole('link',{name:'Add a recipe',exact:true}).click();
+  await expect(page.locator('main')).toContainText('Baking together');
+  await page.getByRole('link',{name:'Cookbooks',exact:true}).click();
+  await expect(shelf.locator('h3')).toHaveText(['Baking together','Family dinners','Weeknight favourites']);
+  await expect(shelf.nth(1)).toContainText('Alex · 14 recipes');
+  await expect(shelf.nth(1)).toContainText('Shared with you');
+  await expect(page.locator('.categories')).not.toContainText(/Private|Hidden/);
+  await capture('landing');
+  const search=page.getByRole('searchbox');
+  await search.fill('secret');
+  await expect(page.locator('.library-empty')).toContainText('No recipes found');
+  await search.fill('ginger');
+  await expect(page.locator('.results-summary')).toContainText('15 recipes');
+  await expect(cards.first()).toContainText(own.name);
+  await category('Lunch').click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText(shared.name);
+  await cards.first().getByRole('link').click();
+  await expect(page.locator('h1')).toHaveText('Rice bowl 14');
+  await page.getByRole('link',{name:'Search results'}).click();
+  await expect(search).toHaveValue('ginger');
+  await expect(cards).toHaveCount(2);
+  await action('Clear filters').click();
+  await shelf.nth(1).click();
+  await expect(cards).toHaveCount(10);
+  await expect(cards.first()).toContainText('Rice bowl 14');
+  await capture('individual');
+  await page.setViewportSize({width:390,height:844});
+  await category('Dinner').click();
+  const sort=page.getByLabel('Sort by');
+  await sort.selectOption('name');
+  await expect(category('Dinner')).toHaveAttribute('aria-pressed','true');
+  await expect(cards.first().locator('h3')).toHaveText('Rice bowl 1');
+  await action('Next page').click();
+  await expect(cards).toHaveCount(2);
+  await cards.first().getByRole('link').click();
+  await action('Save favourite').click();
+  await expect(action('Remove favourite')).toBeVisible();
+  await page.getByRole('link',{name:'Cookbook',exact:true}).click();
+  await expect(sort).toHaveValue('name');
+  await expect(action('Page 2')).toHaveAttribute('aria-current','page');
+  await expect(category('Dinner')).toHaveAttribute('aria-pressed','true');
+  await page.getByLabel('Cookbook options').click();
+  await action('Favourites').click();
+  await expect(cards).toHaveCount(1);
+  await expect(page.locator('.recipe-pages')).toHaveCount(0);
+  await ok(friend.client.from('recipes').delete().eq('cookbook_id',shared.id));
+  await page.reload();
+  await expect(page.locator('.library-empty')).toContainText('first recipe');
+  await expect(page.getByRole('link',{name:/Add (a )?recipe/})).toHaveCount(0);
+ }finally{
+  for(const [user,id] of created)await ok(user.client.from('cookbooks').delete().eq('id',id));
+ }
+});

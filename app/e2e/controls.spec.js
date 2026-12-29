@@ -12,7 +12,7 @@ test('quantity controls, native pickers and direct recipe actions work without e
  await expect(page.locator('#recipe-form')).toBeVisible();await expect(page.locator('#notice')).toBeHidden();
  await page.locator('#ingredient-editor').screenshot({path:testInfo.outputPath('ingredient-controls.png')});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.getByRole('link',{name:'Cookbook',exact:true}).click();await page.locator('.recipe-card a').first().click();
+ await page.getByRole('link',{name:'Cookbooks',exact:true}).click();await page.locator('.cookbook-card').first().click();await page.locator('.recipe-card a').first().click();
  await expect(page.locator('.recipe-tools')).toHaveCount(0);
  const print=page.getByRole('button',{name:'Print recipe',exact:true}),copy=page.getByRole('button',{name:'Copy recipe',exact:true});
  await page.evaluate(()=>{window.print=()=>window.__printed=true;});await print.click();expect(await page.evaluate(()=>window.__printed)).toBe(true);
@@ -29,6 +29,6 @@ test('account and people actions have clear touch buttons and safe removal',asyn
  const remove=page.getByRole('button',{name:'Remove Sandy from cookbook',exact:true});await expect(remove.locator('svg')).toHaveCount(1);await expect(remove).toHaveClass(/btn-outline/);await remove.scrollIntoViewIfNeeded();expect((await remove.boundingBox()).height).toBeGreaterThanOrEqual(44);
  page.once('dialog',dialog=>dialog.dismiss());await remove.click();await expect(page.locator('.person')).toHaveCount(4);await page.screenshot({path:testInfo.outputPath('people-actions.png'),fullPage:true});
  page.once('dialog',dialog=>dialog.accept());await remove.click();await expect(page.locator('.person')).toHaveCount(3);
- await expect(page.getByRole('button',{name:'Create cookbook',exact:true}).locator('svg')).toHaveCount(1);await expect(page.getByRole('button',{name:'Delete this cookbook',exact:true}).locator('svg')).toHaveCount(1);
+ await expect(page.locator('#new-book')).toHaveCount(0);await expect(page.getByRole('button',{name:'Delete this cookbook',exact:true}).locator('svg')).toHaveCount(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

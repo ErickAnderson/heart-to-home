@@ -1,0 +1,37 @@
+import {test,expect} from '@playwright/test';
+
+test('the shelf and cookbook options work with keyboard navigation and long names',async({page})=>{
+ await page.goto('/#book');
+ const button=name=>page.getByRole('button',{name,exact:true});
+ const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const create=button('Create a cookbook');
+ await expect(create.locator('svg')).toHaveCount(1);
+ await expect(button('Join a cookbook').locator('svg')).toHaveCount(1);
+ await page.getByRole('searchbox').fill('lemon');
+ await expect(page.locator('.recipe-card').first()).toContainText('The Sunday Table');
+ await button('Clear filters').click();
+ await expect(page.getByRole('searchbox')).toBeFocused();
+ await page.locator('.cookbook-card').press('Enter');
+ await page.getByLabel('Cookbook options').press('Enter');
+ await expect(button('Make cookbook PDF')).toBeVisible();
+ await page.keyboard.press('Tab');
+ await expect(button('Favourites')).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(page.getByLabel('Cookbook options')).toBeFocused();
+ await expect(button('Favourites')).toBeHidden();
+ await page.getByRole('link',{name:'All cookbooks'}).click();
+ await create.press('Enter');
+ await expect(page.getByLabel('Cookbook name')).toBeFocused();
+ await button('Cancel').click();
+ await expect(create).toBeFocused();
+ await create.click();
+ const name='Autumn '+ 'a'.repeat(92);
+ await page.getByLabel('Cookbook name').fill(name);
+ await button('Create cookbook').click();
+ await expect(page.locator('.book-heading h1')).toHaveText(name);
+ await expect(page.locator('.sort,.categories,.recipe-pages')).toHaveCount(0);
+ await noOverflow();
+ await page.getByRole('link',{name:'All cookbooks'}).click();
+ await expect(page.locator('.cookbook-card').first()).toContainText(name);
+ await noOverflow();
+});

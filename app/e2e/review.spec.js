@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('capture key screens for UX review',async({page},testInfo)=>{
- await page.goto('/');await expect(page.locator('.recipe-card')).toHaveCount(6);
+ await page.goto('/');await expect(page.locator('.cookbook-card')).toBeVisible();await page.screenshot({path:testInfo.outputPath('landing.png'),fullPage:true});await page.locator('.cookbook-card').click();await expect(page.locator('.recipe-card')).toHaveCount(6);
  await page.screenshot({path:testInfo.outputPath('cookbook.png'),fullPage:true});
  await page.locator('.recipe-card a').first().click();await expect(page.locator('#ingredient-list')).toBeVisible();
  await page.screenshot({path:testInfo.outputPath('recipe.png'),fullPage:true});

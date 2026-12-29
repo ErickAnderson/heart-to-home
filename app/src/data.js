@@ -12,12 +12,20 @@ async function local(){if(state)return state;db=await new Promise((resolve,rejec
 async function persist(){await new Promise((resolve,reject)=>{const tx=db.transaction('app','readwrite');tx.objectStore('app').put(state,'state');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 export async function user(){if(client){const {data,error}=await client.auth.getSession();if(error)throw error;return data.session?.user;}await local();return {id:state.profiles[0].id};}
 export async function select(table,filters={}){
- let rows;
+ let rows=[];
  if(client){
-  let q=client.from(table).select('*');
-  for(const [k,v]of Object.entries(filters))q=q.eq(k,v);
-  const {data,error}=await q;if(error)throw error;
-  rows=data;
+  // A library can span more than one API page. Read it in a stable order
+  // before applying the user's category, sort and ten-recipe page.
+  const paged=table==='recipes'||table==='cookbooks';
+  const size=500;
+  for(let start=0;;start+=size){
+   let q=client.from(table).select('*');
+   for(const [k,v]of Object.entries(filters))q=q.eq(k,v);
+   if(paged)q=q.order('id').range(start,start+size-1);
+   const {data,error}=await q;if(error)throw error;
+   rows.push(...data);
+   if(!paged||data.length<size)break;
+  }
  }else{
   await local();
   rows=structuredClone(state[table].filter(r=>Object.entries(filters).every(([k,v])=>r[k]===v)));

@@ -21,7 +21,7 @@ async function app(indexedDB=new IDBFactory(),hash='#book'){
  return m;})();cache.set(name,pending);return pending;}
  const entry=await load('./main.js');await entry.link(load);await entry.evaluate();
  const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not reach expected state: '+w.document.querySelector('#notice').textContent);};
- const q=s=>w.document.querySelector(s);await wait(()=>q('.recipe-card'));
+ const q=s=>w.document.querySelector(s);await wait(()=>q('.cookbook-card'));
  async function route(hash,selector){w.location.hash=hash;await wait(()=>q(selector));}
  async function submit(id,values){const f=q(id);Object.entries(values).forEach(([k,v])=>f.elements[k].value=v);f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));}
  return {w,dom,q,wait,route,submit,api:(await cache.get('./data.js')).namespace};
@@ -29,6 +29,7 @@ async function app(indexedDB=new IDBFactory(),hash='#book'){
 test('local recipe/profile/comment/grocery/cooking flows persist through reopening',async()=>{
  const factory=new IDBFactory(),a=await app(factory);
  try{
+ await a.route(a.q('.cookbook-card').hash,'.recipe-card');
  assert.equal(a.w.document.querySelectorAll('.recipe-card').length,6);
  await a.route('#profile','#profile-form');await a.submit('#profile-form',{name:'Erick',city:'Indaiatuba',country:'BR',measurements:'kitchen',temperature:'f'});await a.wait(()=>a.q('#notice').textContent==='Profile saved.');
  assert.equal((await a.api.select('profiles',{id:(await a.api.user()).id}))[0].temperature,'f');
@@ -40,9 +41,9 @@ test('local recipe/profile/comment/grocery/cooking flows persist through reopeni
  a.q('[data-action=add-groceries]').click();await a.wait(()=>a.q('#grocery-form'));assert.ok(a.q('.grocery-row').textContent.includes('1 1/4 cups'));
  const input=a.q('[data-grocery]');input.checked=true;input.dispatchEvent(new a.w.Event('change',{bubbles:true}));await a.wait(()=>!input.disabled);
  const recipe=(await a.api.select('recipes')).find(r=>r.title==='Family test cake');assert.equal(recipe.ingredients[0].ingredient,'flour');assert.equal(recipe.ingredients[0].amount,'120');
- const b=await app(factory);try{assert.equal(b.w.document.querySelectorAll('.recipe-card').length,7);assert.equal((await b.api.select('comments',{recipe_id:recipe.id})).length,1);assert.equal((await b.api.select('groceries')).filter(x=>x.checked).length,1);await b.api.put('recipes',{id:recipe.id,title:'Edited cake'},true,1);await assert.rejects(b.api.put('recipes',{id:recipe.id,title:'Stale cake'},true,1));}finally{b.dom.window.close();}
+ const b=await app(factory);try{await b.route(b.q('.cookbook-card').hash,'.recipe-card');assert.equal(b.w.document.querySelectorAll('.recipe-card').length,7);assert.equal((await b.api.select('comments',{recipe_id:recipe.id})).length,1);assert.equal((await b.api.select('groceries')).filter(x=>x.checked).length,1);await b.api.put('recipes',{id:recipe.id,title:'Edited cake'},true,1);await assert.rejects(b.api.put('recipes',{id:recipe.id,title:'Stale cake'},true,1));}finally{b.dom.window.close();}
  }finally{a.dom.window.close();}
 });
 test('new cookbook is private to its creator in local review; delete removes child recipes',async()=>{
- const a=await app();try{await a.route('#people','#new-book');await a.submit('#new-book',{name:'Private recipes'});await a.wait(()=>a.q('.welcome h1')?.textContent==='Private recipes');const b=(await a.api.select('cookbooks')).find(x=>x.name==='Private recipes');assert.equal((await a.api.people(b.id)).length,1);const uid=(await a.api.user()).id;const r=await a.api.put('recipes',{cookbook_id:b.id,author_id:uid,title:'Only here',ingredients:['1 egg'],steps:['Cook.'],servings:1,yield_unit:'servings',tags:[]});await a.api.put('comments',{recipe_id:r.id,author_id:uid,body:'Note'});await a.api.remove('cookbooks',{id:b.id});assert.equal((await a.api.select('recipes',{id:r.id})).length,0);assert.equal((await a.api.select('comments',{recipe_id:r.id})).length,0);}finally{a.dom.window.close();}
+ const a=await app();try{a.q('[data-library=new-book]').click();assert.equal(a.q('#new-book').hidden,false);await a.submit('#new-book',{name:'Private recipes'});await a.wait(()=>a.q('.book-heading h1')?.textContent==='Private recipes');const b=(await a.api.select('cookbooks')).find(x=>x.name==='Private recipes');assert.equal((await a.api.people(b.id)).length,1);const uid=(await a.api.user()).id;const r=await a.api.put('recipes',{cookbook_id:b.id,author_id:uid,title:'Only here',ingredients:['1 egg'],steps:['Cook.'],servings:1,yield_unit:'servings',tags:[]});await a.api.put('comments',{recipe_id:r.id,author_id:uid,body:'Note'});await a.api.remove('cookbooks',{id:b.id});assert.equal((await a.api.select('recipes',{id:r.id})).length,0);assert.equal((await a.api.select('comments',{recipe_id:r.id})).length,0);}finally{a.dom.window.close();}
 });
