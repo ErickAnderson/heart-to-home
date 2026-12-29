@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {structuredRecipe,recipeFromText,importWarning} from '../src/import-parser.js';
+import {decodeRecipeText,recipeFromHTML,structuredRecipe,recipeFromText,importWarning} from '../src/import-parser.js';
 import {parseIngredient,quantity} from '../src/ingredients.js';
 import {textFromLayout} from '../src/recipe-layout.js';
 import {validateImportFile} from '../src/file-import.js';
@@ -29,4 +29,32 @@ test('OCR uses printed metric equivalents and warns about reviewing image quanti
 test('file boundaries reject unsupported formats, misleading MIME types and oversized uploads',()=>{
  for(const name of ['recipe.webp','recipe.gif','recipe.txt'])assert.throws(()=>validateImportFile({name,type:'',size:10}),/Choose a PDF/);
  assert.throws(()=>validateImportFile({name:'recipe.png',type:'text/plain',size:10}),/Choose a PDF/);assert.throws(()=>validateImportFile({name:'recipe.pdf',type:'application/pdf',size:10*1024*1024+1}),/smaller than 10 MB/);
+});
+
+test('recipe imports decode decimal, hex, named and double-escaped entities as text',()=>{
+ const step='Measure kimchi juice – Measure out 3 tablespoons of the kimchi juice and set aside. (Note 3 if you&#039;re short).';
+ const source='https://example.org/kimchi?a=1&b=2';
+ const schema={'@type':'Recipe',name:'Kimchi &amp; rice',description:'Caf&eacute; &#x1f35a;',recipeIngredient:['&frac12; cup kimchi, chef&#x27;s choice'],recipeInstructions:[{text:step},'&amp;lt;mix&amp;gt; &ndash; don&amp;#039;t boil.']};
+ const recipe=recipeFromHTML('<script type="application/ld+json">'+JSON.stringify(schema)+'</script>',source);
+ assert.equal(recipe.title,'Kimchi & rice');
+ assert.equal(recipe.story,'Café 🍚');
+ assert.equal(recipe.ingredients[0].amount,'½');
+ assert.equal(recipe.ingredients[0].notes,"chef's choice");
+ assert.deepEqual(recipe.steps,[step.replace('&#039;',"'"),"<mix> – don't boil."]);
+ assert.equal(recipe.source_url,source);
+ const pasted=recipeFromText('Kimchi &amp; rice\nIngredients\n1 cup rice\nMethod\n'+step);
+ assert.deepEqual(pasted.steps,[recipe.steps[0]]);
+ assert.equal(pasted.title,recipe.title);
+});
+
+test('older recipe rows decode only text fields without changing identifiers or raw URLs',()=>{
+ const row={title:'A & B',story:'A &notable example\n&#x2014; serve',ingredients:[{ingredient:'sugar &amp; spice',notes:'&quot;fine&quot;',section:'Chef&#39;s'}],tags:['caf&eacute;'],slug:'a&amp;b',source_url:'https://example.org/?q=a&amp;b',source_name:'A &amp; B'};
+ const recipe=decodeRecipeText(row);
+ assert.equal(recipe.story,'A &notable example\n— serve');
+ assert.deepEqual(recipe.ingredients,[{ingredient:'sugar & spice',notes:'"fine"',section:"Chef's"}]);
+ assert.equal(recipe.tags[0],'café');
+ assert.equal(recipe.slug,row.slug);
+ assert.equal(recipe.source_url,row.source_url);
+ assert.equal(recipe.source_name,'A & B');
+ assert.deepEqual(decodeRecipeText(recipe),recipe);
 });

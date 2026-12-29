@@ -45,3 +45,11 @@ button,a,input,select,textarea,summary{scroll-margin-block:110px}
 .feature-dialog{inset:0;margin:auto;height:fit-content;overflow:auto;overscroll-behavior:contain}
 .grocery-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;padding:12px 0;gap:8px}.grocery-row .grocery-item{grid-column:1;grid-row:1;min-width:0;min-height:44px}.grocery-row>.btn{grid-column:2;grid-row:1;padding:10px}.grocery-row .aisle-picker{grid-column:1/-1;grid-row:2;max-width:none;width:100%;padding-left:40px;min-width:0}.add-item+.form-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 @media(min-width:600px){.grocery-row{grid-template-columns:minmax(0,1fr) 180px 44px}.grocery-row .aisle-picker{grid-column:2;grid-row:1;padding-left:0}.grocery-row>.btn{grid-column:3}}
+
+.password-control{position:relative;margin-top:8px}
+.password-control>.input{display:block;margin:0;padding-right:56px}
+.password-control>.input::-ms-reveal{display:none}
+.password-control>.tooltip{position:absolute;right:3px;top:50%;transform:translateY(-50%)}
+.password-control .icon-button{color:var(--plum);background:transparent}
+.password-control .tooltip::before{left:auto;right:0;transform:translateY(var(--tt-pos,.25rem))}
+.password-control .icon-button:focus-visible{outline-offset:-3px}

@@ -33,3 +33,63 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
 
  }finally{await admin.client.from('cookbooks').delete().eq('id',book.id);await ownerContext.close();await adminContext.close();}
 });
+
+test('password visibility works by touch and keyboard without submitting or losing the password',async({page},testInfo)=>{
+ await page.goto('/');
+ for(const [width,autocomplete] of [[320,'current-password'],[390,'new-password'],[1280,'current-password']]){
+  await page.setViewportSize({width,height:844});
+  if(width!==320)await page.getByRole('button',{name:width===390?'Create account':'Sign in',exact:true}).click();
+  const input=page.getByLabel('Password',{exact:true});
+  await expect(input).toHaveAttribute('type','password');
+  await expect(input).toHaveAttribute('autocomplete',autocomplete);
+  await input.fill('Testing & 123');
+  const show=page.getByRole('button',{name:'Show password'});
+  expect((await show.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  await show.tap();
+  await expect(input).toHaveAttribute('type','text');
+  await expect(input).toHaveValue('Testing & 123');
+  const hide=page.getByRole('button',{name:'Hide password'});
+  await hide.focus();
+  await page.keyboard.press('Space');
+  await expect(show).toBeFocused();
+  await expect(input).toHaveAttribute('type','password');
+  await expect(input).toHaveValue('Testing & 123');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({path:testInfo.outputPath('password-'+width+'.png')});
+ }
+});
+
+test('imported entities are decoded in the saved draft and after publishing and reloading',async({page})=>{
+ const owner=await account('Kimchi');
+ const {data:book,error}=await owner.client.from('cookbooks').insert({name:'Recipe tests',owner_id:owner.id}).select().single();
+ if(error)throw error;
+ try{
+  await signIn(page,owner);
+  await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+  const step="Measure kimchi juice – Measure out 3 tablespoons of the kimchi juice and set aside. (Note 3 if you're short).";
+  // Exercise responses from the existing hosted importer, including older encoded rows.
+  await page.route('**/functions/v1/import-recipe',route=>route.fulfill({json:{recipe:{
+   title:'Kimchi &amp; rice',ingredients:[{ingredient:'rice',unit:'cup',amount:'1',notes:'chef&#039;s choice'}],
+   steps:[step.replace("'","&#039;")],source_url:'https://www.recipetineats.com/kimchi-fried-rice/'
+  }}}));
+  await page.locator('#import-url').fill('https://www.recipetineats.com/kimchi-fried-rice/');
+  await page.getByRole('button',{name:'Import from link',exact:true}).click();
+  const instructions=page.getByLabel('Instructions · one step per line');
+  await expect(instructions).toHaveValue(step);
+  const stored=async status=>{
+   const {data,error}=await owner.client.from('recipes').select().eq('cookbook_id',book.id).eq('status',status).single();
+   if(error)throw error;
+   expect(data.title).toBe('Kimchi & rice');
+   expect(data.ingredients[0].notes).toBe("chef's choice");
+   return data.steps;
+  };
+  expect(await stored('draft')).toEqual([step]);
+  await instructions.fill(step+'\nServe &amp; enjoy &#x2014; &lt;b&gt;hot&lt;/b&gt;.');
+  await page.getByRole('button',{name:'Publish',exact:true}).click();
+  await expect(page).toHaveURL(/#recipe\//);
+  await page.reload();
+  await expect(page.locator('#method')).toContainText(step);
+  await expect(page.locator('#method b')).toHaveCount(0);
+  expect(await stored('published')).toEqual([step,'Serve & enjoy — <b>hot</b>.']);
+ }finally{await owner.client.from('cookbooks').delete().eq('id',book.id);}
+});

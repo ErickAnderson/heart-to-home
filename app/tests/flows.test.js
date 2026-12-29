@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import * as lucide from 'lucide';
+import {decodeHTMLStrict} from 'entities';
 import {JSDOM} from 'jsdom';
 import {IDBFactory} from 'fake-indexeddb';
 const root=new URL('../',import.meta.url);
@@ -13,6 +14,7 @@ async function app(indexedDB=new IDBFactory(),hash='#book'){
  const context=dom.getInternalVMContext(),cache=new Map();
  async function load(name){if(cache.has(name))return cache.get(name);const pending=(async()=>{let m;
  if(name==='@supabase/supabase-js')m=new vm.SyntheticModule(['createClient'],function(){this.setExport('createClient',()=>{throw Error('Cloud client called in local review');});},{context});
+ else if(name==='entities')m=new vm.SyntheticModule(['decodeHTMLStrict'],function(){this.setExport('decodeHTMLStrict',decodeHTMLStrict);},{context});
  else if(name==='lucide')m=new vm.SyntheticModule(Object.keys(lucide),function(){for(const [key,value] of Object.entries(lucide))this.setExport(key,value);},{context});
  else if(name.endsWith('.json')){const data=JSON.parse(await readFile(new URL('src/'+name.replace('./',''),root),'utf8'));m=new vm.SyntheticModule(['default'],function(){this.setExport('default',data);},{context});}
  else {let code=await readFile(new URL('src/'+name.replace('./',''),root),'utf8');code=code.replace("import './style.css';",'');m=new vm.SourceTextModule(code,{context,identifier:name,initializeImportMeta(meta){meta.env={BASE_URL:'/',PROD:false};}});}
