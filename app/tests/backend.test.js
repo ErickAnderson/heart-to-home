@@ -13,9 +13,24 @@ test('real Auth + database enforce author ownership, private drafts, sharing and
  const book=await result(keeper.from('cookbooks').insert({name:'RLS test '+suffix,owner_id:users[0].id}).select().single());
  try{
   for(const c of [author,other]){const invite=await result(keeper.from('invites').insert({cookbook_id:book.id,role:'editor'}).select().single());await result(c.rpc('accept_invite',{invite_token:invite.token}));}
-  const base={cookbook_id:book.id,author_id:users[1].id,title:'Brazilian brigadeiro',ingredients:[{ingredient:'butter',amount:'100',unit:'g',notes:'softened'}],steps:['Cook carefully.'],servings:4};
+  const base={categories:['Dinner'],tags:['Vegetarian'],cookbook_id:book.id,author_id:users[1].id,title:'Brazilian brigadeiro',ingredients:[{ingredient:'butter',amount:'100',unit:'g',notes:'softened'}],steps:['Cook carefully.'],servings:4};
+  assert.ok((await keeper.from('app_admins').insert({user_id:users[0].id})).error);
+  assert.ok((await keeper.from('recipe_categories').insert({name:'Sneaky'})).error);
+  assert.ok((await keeper.rpc('add_recipe_category',{category_name:'Sneaky'})).error);
+  for(const categories of [[],['dinner'],['Dinner','healthy'],[null]]){
+   const {error}=await author.from('recipes').insert({...base,categories});
+   assert.match(error?.message,/category from the list/);
+  }
+  for(const tags of [['x'.repeat(31)],Array.from({length:11},(_,i)=>String(i))]){
+   const {error}=await author.from('recipes').insert({...base,tags});
+   assert.match(error?.message,/tag/i);
+  }
   const published=await result(author.from('recipes').insert(base).select().single());assert.equal(published.slug.startsWith('brazilian-brigadeiro'),true);
-  const duplicate=await result(author.from('recipes').insert(base).select().single());assert.notEqual(duplicate.slug,published.slug);const hiddenBook=await result(other.from('cookbooks').insert({name:'Unrelated private book',owner_id:users[2].id}).select().single());try{const privateCopy=await result(other.from('recipes').insert({...base,cookbook_id:hiddenBook.id,author_id:users[2].id}).select().single());assert.notEqual(privateCopy.slug,published.slug,'Slug collisions also work across private cookbooks');}finally{await other.from('cookbooks').delete().eq('id',hiddenBook.id);}
+  assert.ok((await author.from('recipes').update({categories:[]}).eq('id',published.id)).error);
+  const duplicate=await result(author.from('recipes').insert({...base,categories:['Dinner','Lunch','Dinner'],tags:[' vegetarian ', ' Quick   meals ','QUICK meals']}).select().single());
+  assert.deepEqual(duplicate.categories,['Lunch','Dinner']);
+  assert.deepEqual(duplicate.tags,['Vegetarian','Quick meals']);
+  assert.notEqual(duplicate.slug,published.slug);const hiddenBook=await result(other.from('cookbooks').insert({name:'Unrelated private book',owner_id:users[2].id}).select().single());try{const privateCopy=await result(other.from('recipes').insert({...base,cookbook_id:hiddenBook.id,author_id:users[2].id}).select().single());assert.notEqual(privateCopy.slug,published.slug,'Slug collisions also work across private cookbooks');}finally{await other.from('cookbooks').delete().eq('id',hiddenBook.id);}
   for(const c of [keeper,other]){const edited=await result(c.from('recipes').update({title:'Forbidden edit'}).eq('id',published.id).select());assert.equal(edited.length,0,'Only author may edit, including when the other user is admin');}
   const changed=await result(author.from('recipes').update({title:'Renamed recipe'}).eq('id',published.id).select().single());assert.equal(changed.slug,published.slug,'Renaming preserves existing links');
   const forged=await author.from('recipes').update({author_id:users[0].id}).eq('id',published.id);assert.ok(forged.error,'Author cannot be reassigned');
@@ -23,7 +38,7 @@ test('real Auth + database enforce author ownership, private drafts, sharing and
   for(const c of [keeper,other,client()]){const data=await result(c.from('recipes').select().eq('id',draft.id));assert.equal(data.length,0,'Private drafts are visible only to uploader');}
   const notDeleted=await result(keeper.from('recipes').delete().eq('id',draft.id).select());assert.equal(notDeleted.length,0,'Admin cannot access private drafts');
   const link=await result(keeper.from('recipe_links').insert({recipe_id:published.id}).select().single());const anonymous=client();
-  const shared=await result(anonymous.rpc('shared_recipe',{link_token:link.token}));assert.equal(shared.title,'Renamed recipe');assert.equal(shared.slug,published.slug);assert.equal(shared.author,'Author');assert.equal(shared.status,undefined);
+  const shared=await result(anonymous.rpc('shared_recipe',{link_token:link.token}));assert.equal(shared.title,'Renamed recipe');assert.equal(shared.slug,published.slug);assert.equal(shared.author,'Author');assert.equal(shared.status,undefined);assert.deepEqual(shared.categories,['Dinner']);assert.deepEqual(shared.tags,['Vegetarian']);
   const deniedDraftShare=await keeper.from('recipe_links').insert({recipe_id:draft.id});assert.ok(deniedDraftShare.error);
   const readDraft=await result(author.from('recipes').select().eq('id',draft.id).single());assert.equal(readDraft.status,'draft');
   const nowPublished=await result(author.from('recipes').update({status:'published'}).eq('id',draft.id).select().single());assert.equal(nowPublished.status,'published');assert.equal((await result(other.from('recipes').select().eq('id',draft.id))).length,1);

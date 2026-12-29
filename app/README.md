@@ -20,7 +20,9 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 
 - Phone-first cookbook navigation, desktop layout, recipe photography and existing plum/butter identity.
 - **Cookbooks** lists owned and shared cookbooks alphabetically. Create a private cookbook or join one with an invitation link or code. Search by title, ingredient or tag across published recipes in all accessible cookbooks. Clear filters to return to the cards.
-- Open a cookbook to browse ten recipes at a time. Choose a category and sort by recently added or name. **More** opens favourites, cookbook settings, PDF export, private drafts and offline copies. Assign categories in the recipe editor using comma-separated tags.
+- Open a cookbook to browse ten recipes at a time. Choose a category and sort by recently added or name. **More** opens favourites, cookbook settings, PDF export, private drafts and offline copies. Pick one or more categories when saving recipes or private drafts. Older uncategorised recipes can still be read.
+- **Your profile → Admin** lets app admins append categories for all cookbooks. Cookbook ownership alone grants no app-wide permissions.
+- Optional comma-separated tags appear on recipe pages and in search. The editor accepts up to ten distinct tags of 30 characters each. Matching ignores case and extra spaces and reuses spellings from recipes visible to the writer in that cookbook.
 - Private drafts saved to the signed-in uploader’s account, with My drafts and an explicit Publish action. No browser-only draft substitute is used.
 - Profile name, photo, city/town and country; location is displayed as `Erick — Indaiatuba 🇧🇷` beside contributions.
 - Personal ingredient preferences: **Grams & mL** / **Cups & spoons**, separate **°C / °F** oven setting. No country-based defaults. Approximate 240 mL cups, 15 mL tablespoons and 5 mL teaspoons; known ingredient densities only. Unknown weights remain weights.
@@ -164,7 +166,7 @@ GitHub Pages still uses hash navigation, so these are usability improvements rat
 
 The linked free project is `heart-to-home` (`scnohaeotjkepgenthdr`). The website uses real email/password accounts. Signups do not require confirmation email in this test configuration. Google sign-in, SMTP, email recovery and notification emails remain off. Invitations are copied links; comments appear inside the app.
 
-All six schema migrations and the authenticated `import-recipe` Edge Function are deployed. Recipe and avatar buckets are private. The Pages build uses the repository's public connection variables; no privileged credential is included in the browser build.
+The schema migrations and the authenticated `import-recipe` Edge Function are deployed. Recipe and avatar buckets are private. The Pages build uses the repository's public connection variables; no privileged credential is included in the browser build.
 
 Create an account on the website, create a cookbook, then use **Our people → Create invitation link** to invite another account. Browser-only review data remains on its original device and is not automatically uploaded. Export/import recipes if you want to move it.
 
@@ -177,6 +179,12 @@ Create an account on the website, create a cookbook, then use **Our people → C
 This test starts a temporary app server on port 5176 and uses the actual hosted API. It requires the `.env.hosted` URL to match the linked project. It creates disposable test users, a cookbook and photos, checks email/password login, profile persistence, copied invitations, recipes, comments, groceries, private drafts, author/admin permissions, private storage and authenticated URL imports, then removes only its own test records/files. Cleanup uses the authenticated CLI, and the browser uses only the public key. The command is intentionally separate from normal CI and local-review tests.
 
 Before enabling Google or recovery in the UI, configure the matching provider/email delivery, then set the corresponding repository feature variable to `true` and redeploy. Email confirmation is controlled separately in Supabase Auth. This setup sends no confirmation, invite or comment emails.
+
+## Recipe category rollout
+
+Apply migration `202612290001_recipe_categories.sql` before deploying this client. It moves matching legacy tags into the seven initial categories and preserves the other tags. Review the live mapping before applying. The database enforces list membership on every new or edited recipe. New categories reach open editors via Supabase Realtime.
+
+For the first app admin, a trusted database operator inserts the approved Auth user UUID into `public.app_admins(user_id)`. This grants category creation only. The client has no permission to assign app admins or modify existing categories.
 
 ## Pilot sample recipes
 

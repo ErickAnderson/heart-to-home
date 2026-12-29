@@ -12,7 +12,7 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
  const {data:invite}=await admin.client.from('invites').insert({cookbook_id:book.id,role:'editor'}).select().single();await owner.client.rpc('accept_invite',{invite_token:invite.token});
  const ownerContext=await browser.newContext(),adminContext=await browser.newContext();const page=await ownerContext.newPage(),adminPage=await adminContext.newPage();
  try{
- await signIn(page,owner);await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByLabel('Recipe name',{exact:true}).fill('Butter biscuits');await row(page,0,'butter','100','g','softened');await page.getByRole('button',{name:'Add ingredient',exact:true}).click();await row(page,1,'flour','1/3','cup');
+ await signIn(page,owner);await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByRole('checkbox',{name:'Dinner',exact:true}).check();await page.getByLabel('Recipe name',{exact:true}).fill('Butter biscuits');await row(page,0,'butter','100','g','softened');await page.getByRole('button',{name:'Add ingredient',exact:true}).click();await row(page,1,'flour','1/3','cup');
  await page.getByRole('button',{name:'Add ingredient',exact:true}).click();
  await row(page,2,'oil','1','tbsp',', vegetable, peanut or canola');
  await page.getByLabel('Instructions · one step per line').fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Save recipe',exact:true}).click();
@@ -26,7 +26,7 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
  const recipeURL=page.url();const {data:stored}=await owner.client.from('recipes').select().eq('title','Butter biscuits').single();await page.goto(recipeURL.replace('butter-biscuits',stored.id));await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toBeVisible();await page.getByRole('button',{name:'Copy recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Butter biscuits (copy)');await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toBeVisible();await page.goto(recipeURL);
  await signIn(adminPage,admin);await adminPage.goto(recipeURL);await expect(adminPage.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await expect(adminPage.getByRole('button',{name:'Delete recipe',exact:true})).toBeVisible();
  await adminPage.goto(recipeURL.replace('#recipe/','#edit/'));await expect(adminPage.locator('#recipe-form')).toHaveCount(0);await expect(adminPage.locator('main')).toContainText('Only the person');
- await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.locator('#import-url').fill('https://ohsheglows.com/in-the-buff-smoothie-bowl/');await page.getByRole('button',{name:'Import from link',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Publish',exact:true})).toBeVisible();await page.screenshot({path:'test-results/import-review-mobile.png',fullPage:true});const reviewURL=page.url();
+ await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByRole('checkbox',{name:'Dinner',exact:true}).check();await page.locator('#import-url').fill('https://ohsheglows.com/in-the-buff-smoothie-bowl/');await page.getByRole('button',{name:'Import from link',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Publish',exact:true})).toBeVisible();await page.screenshot({path:'test-results/import-review-mobile.png',fullPage:true});const reviewURL=page.url();
  const {data:drafts}=await owner.client.from('recipes').select().eq('status','draft');expect(drafts).toHaveLength(1);const draft=drafts[0];
  const {data:hidden}=await admin.client.from('recipes').select().eq('id',draft.id);expect(hidden).toHaveLength(0);
  await page.getByRole('link',{name:'My drafts',exact:true}).click();await expect(page.locator('.draft-card')).toHaveCount(1);await page.reload();await expect(page.locator('.draft-card')).toHaveCount(1);await page.goto(reviewURL);await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page).toHaveURL(/#recipe\/in-the-buff/);await expect(page.getByRole('link',{name:/Source:/})).toHaveAttribute('href',/ohsheglows.com/);
@@ -81,6 +81,9 @@ test('imported entities are decoded in the saved draft and after publishing and 
   }}}));
   await page.locator('#import-url').fill('https://www.recipetineats.com/kimchi-fried-rice/');
   await page.getByRole('button',{name:'Import from link',exact:true}).click();
+  const prompt=page.getByRole('dialog');
+  await prompt.getByLabel('Dinner').check();
+  await prompt.getByRole('button',{name:'Continue'}).click();
   const instructions=page.getByLabel('Instructions · one step per line');
   await expect(instructions).toHaveValue(step);
   const stored=async status=>{
@@ -123,14 +126,14 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
  try{
   const own=await create(cook,'Weeknight favourites'),shared=await create(friend,'Family dinners');
   const other=await create(friend,'Private book');
-  const recipe={author_id:friend.id,status:'published',created_at:new Date().toISOString(),ingredients:[{ingredient:'ginger',amount:'1',unit:'g',notes:''}],steps:['Mix.']};
+  const recipe={categories:['Breakfast'],author_id:friend.id,status:'published',created_at:new Date().toISOString(),ingredients:[{ingredient:'ginger',amount:'1',unit:'g',notes:''}],steps:['Mix.']};
   await ok(friend.client.from('recipes').insert([
    ...Array.from({length:14},(_,i)=>({...recipe,cookbook_id:shared.id,title:'Rice bowl '+(i+1),
-    tags:[i<12?'Dinner':'Lunch',i%2?'Quick':'Vegetarian'],created_at:new Date(2025,0,i+1).toISOString()})),
+    categories:[i<12?'Dinner':'Lunch'],tags:[i%2?'Quick':'Vegetarian'],created_at:new Date(2025,0,i+1).toISOString()})),
    {...recipe,cookbook_id:shared.id,title:'Secret draft',status:'draft',tags:['Private']},
    {...recipe,cookbook_id:other.id,title:'Secret soup',tags:['Hidden']}
   ]));
-  await ok(cook.client.from('recipes').insert({...recipe,author_id:cook.id,cookbook_id:own.id,title:'Ginger tea',tags:['Drinks']}));
+  await ok(cook.client.from('recipes').insert({...recipe,author_id:cook.id,cookbook_id:own.id,title:'Ginger tea',categories:['Drinks']}));
   const invite=await ok(friend.client.from('invites').insert({cookbook_id:shared.id,role:'viewer'}).select().single());
   await signIn(page,cook);
   await expect(page.locator('h1')).toHaveText('What’s cooking, Taylor?');
@@ -159,7 +162,7 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   await expect(shelf.locator('h3')).toHaveText(['Baking together','Family dinners','Weeknight favourites']);
   await expect(shelf.nth(1)).toContainText('Alex · 14 recipes');
   await expect(shelf.nth(1)).toContainText('Shared with you');
-  await expect(page.locator('.categories')).not.toContainText(/Private|Hidden/);
+  await expect(page.locator('.categories')).not.toContainText(/Private|Hidden|Breakfast|Quick|Vegetarian/);
   await capture('landing');
   const search=page.getByRole('searchbox');
   await search.fill('secret');
@@ -205,5 +208,50 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   await expect(page.getByRole('link',{name:/Add (a )?recipe/})).toHaveCount(0);
  }finally{
   for(const [user,id] of created)await ok(user.client.from('cookbooks').delete().eq('id',id));
+ }
+});
+
+test('only app admins can append categories, including while another editor is open',async({page,browser})=>{
+ const cook=await account('Cook'),admin=await account('Manager');
+ const name='Seasonal '+Date.now();
+ const sql=query=>execFileSync('supabase',['db','query','--yes',query],{stdio:'pipe'});
+ const {data:book,error}=await cook.client.from('cookbooks').insert({owner_id:cook.id,name:'Recipes'}).select().single();
+ if(error)throw error;
+ const manager=await browser.newPage({viewport:{width:320,height:740}});
+ try{
+  sql(`insert into public.app_admins values ('${admin.id}')`);
+  await signIn(page,cook);
+  await page.goto('/#admin');
+  await expect(page.locator('#profile-form')).toBeVisible();
+  await expect(page.locator('[href="#admin"],#category-form')).toHaveCount(0);
+  await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+  const picker=page.locator('.category-picker');
+  await expect(picker.locator('input:not([type=checkbox])')).toHaveCount(0);
+  await expect(picker.locator('label').first()).toHaveText('Breakfast');
+  await picker.getByLabel('Dinner').press('Space');
+  await signIn(manager,admin);
+  await manager.getByRole('link',{name:'Your profile'}).click();
+  await manager.getByRole('link',{name:'Admin',exact:true}).click();
+  await manager.getByLabel('New category').fill(name);
+  await manager.getByRole('button',{name:'Add category'}).click();
+  await expect(manager.locator('.category-list li').last()).toHaveText(name);
+  expect(await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect(picker.locator('label').last()).toHaveText(name,{timeout:10000});
+  await expect(picker.getByLabel('Dinner')).toBeChecked();
+  await picker.getByLabel(name).check();
+  await page.getByLabel('Tags (optional)').fill('healthy, naughty, freaky, HEALTHY');
+  await page.getByRole('button',{name:'Save draft'}).click();
+  await expect(page.locator('#recipe-form')).toHaveAttribute('data-status','draft');
+  await page.getByRole('link',{name:'My drafts',exact:true}).click();
+  await expect(page.locator('.draft-card')).toHaveCount(1);
+  await page.getByRole('link',{name:'Review recipe'}).click();
+  await expect(page.getByLabel('Tags (optional)')).toHaveValue('healthy, naughty, freaky');
+  await expect(page.getByLabel(name)).toBeChecked();
+  await expect(page.getByLabel('Dinner')).toBeChecked();
+ }finally{
+  await manager.close();
+  await cook.client.from('cookbooks').delete().eq('id',book.id);
+  sql(`delete from public.app_admins where user_id='${admin.id}'`);
+  sql(`delete from public.recipe_categories where name='${name}'`);
  }
 });

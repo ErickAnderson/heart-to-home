@@ -26,6 +26,14 @@ test('profile preferences and recipe editing persist without crowded controls',a
  await page.getByLabel('Ingredients',{exact:true}).selectOption('kitchen');await page.getByLabel('Oven temperature').selectOption('f');await page.getByRole('button',{name:'Save profile'}).click();await expect(page.locator('#notice')).toHaveText('Profile saved.');
  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await noOverflow(page);
  await page.getByLabel('Recipe name',{exact:true}).fill('Mobile test cookies');await page.locator('[data-part=ingredient]').fill('flour');await page.locator('[data-part=amount]').fill('120');await page.locator('[data-part=unit]').selectOption('g');await page.getByLabel('Instructions · one step per line').fill('Mix the ingredients.\nBake at 180°C.');
+ const choices=page.locator('.category-picker');
+ await expect(choices.locator('label')).toHaveText(['Breakfast','Lunch','Dinner','Appetisers','Sides','Desserts','Drinks']);
+ await page.getByRole('button',{name:'Save recipe',exact:true}).click();
+ await expect(page.locator('#notice')).toContainText('Choose at least one category');
+ await expect(choices.getByLabel('Breakfast')).toBeFocused();
+ await choices.getByLabel('Dinner').check();
+ await page.getByLabel('Tags (optional)').fill('freaky, healthy, naughty,  HEALTHY');
  await reachable(page,page.getByRole('button',{name:'Save recipe',exact:true}));await page.getByRole('button',{name:'Save recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Mobile test cookies');await expect(page.locator('#ingredient-list')).toContainText('120 g flour');await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1 cup flour');await expect(page.locator('#method')).toContainText('356 °F');
+ await expect(page.locator('.recipe-labels span')).toHaveText(['Dinner','freaky','healthy','naughty']);
  await expect(page).toHaveURL(/#recipe\/mobile-test-cookies/);await page.reload();await expect(page.locator('h1')).toHaveText('Mobile test cookies');await page.goto(page.url().replace('#recipe/','#edit/'));await expect(page.locator('#recipe-form')).toHaveCount(0);await expect(page.locator('main')).toContainText('Sign in with a real account');
 });

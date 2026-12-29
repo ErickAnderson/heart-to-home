@@ -4,17 +4,7 @@ import {icon} from './icons.js';
 
 const perPage=10;
 const count=(n,noun='recipe')=>`${n} ${noun}${n===1?'':'s'}`;
-const key=text=>text.trim().toLocaleLowerCase();
-function labels(recipe){
- const tags=new Map();
- for(const tag of recipe.tags||[]){
-  const id=key(tag);
-  if(id&&id!=='favourite'&&!tags.has(id))tags.set(id,tag.trim());
- }
- return tags;
-}
-const categories=['breakfast','lunch','dinner','appetisers','desserts','sides','drinks'];
-const rank=tag=>{const i=categories.indexOf(tag.id);return i<0?categories.length:i;};
+const key=text=>text.trim().replace(/\s+/gu,' ').toLowerCase();
 const byName=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true});
 
 export function invitationToken(value){
@@ -24,26 +14,23 @@ export function invitationToken(value){
  return match[1];
 }
 
-export function libraryResults(recipes,state,favourites){
+export function libraryResults(recipes,state,favourites,catalog){
  const query=key(state.query);
  const matches=recipes.filter(r=>(!state.favourites||favourites.has(r.id))&&
-  (!query||key([r.title,...r.ingredients.map(ingredientText),...(r.tags||[])].join(' ')).includes(query)));
- const tags=new Map(),filtered=[];
+  (!query||key([r.title,...r.ingredients.map(ingredientText),...(r.categories||[]),...(r.tags||[])].join(' ')).includes(query)));
+ const options=catalog.map(label=>({label,id:key(label),count:0}));
+ const allowed=new Map(options.map(option=>[option.label,option]));
+ const filtered=[];
  for(const recipe of matches){
-  const assigned=labels(recipe);
-  if(!state.category||assigned.has(state.category))filtered.push(recipe);
-  for(const [id,label] of assigned){
-   const existing=tags.get(id);
-   if(existing)existing.count++;
-   else tags.set(id,{id,label,count:1});
-  }
+  const assigned=(recipe.categories||[]).map(name=>allowed.get(name)).filter(Boolean);
+  if(!state.category||assigned.some(c=>c.id===state.category))filtered.push(recipe);
+  for(const category of assigned)category.count++;
  }
- const options=[...tags.values()].sort((a,b)=>rank(a)-rank(b)||byName(a.label,b.label));
- const selected=tags.get(state.category);
+ const selected=options.find(c=>c.id===state.category);
  filtered.sort(state.sort==='name'?(a,b)=>byName(a.title,b.title):(a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
  const total=filtered.length,pages=Math.ceil(total/perPage),page=Math.min(state.page,pages||1);
  const start=(page-1)*perPage;
- return {options,total,page,pages,start,available:matches.length,title:selected?.label||state.category||'All recipes',rows:filtered.slice(start,start+perPage)};
+ return {options:options.filter(c=>c.count),total,page,pages,start,available:matches.length,title:selected?.label||'All recipes',rows:filtered.slice(start,start+perPage)};
 }
 
 function cover(path,label){
@@ -64,7 +51,7 @@ function recipeCard(r,book,author){
   ${cover(r.photo_path,'A recipe to keep')}
   <div class="book-copy"><h3>${e(r.title)}</h3>${book?`<p class="result-book">${e(book.name)}</p>`:''}
   <p>${e(meta.join(' · '))}</p>
-  <div class="category-tags">${[...labels(r).values()].map(t=>`<span>${e(t)}</span>`).join('')}</div></div>
+  <div class="category-tags">${(r.categories||[]).map(t=>`<span>${e(t)}</span>`).join('')}</div></div>
  </a></article>`;
 }
 function pager({page,pages,start,total,rows}){
@@ -103,7 +90,7 @@ function landing(profile,books,connected){
  return `<section class="welcome"><h1>What’s cooking${name?', '+e(name):''}?</h1>
   <p>Get creative in the kitchen and share something delicious with your people.</p></section>
   <label class="search-label" for="search">Search all recipes</label>
-  <div class="search-control">${icon('search')}<input class="input" id="search" type="search" placeholder="Find a recipe or ingredient…"></div>
+  <div class="search-control">${icon('search')}<input class="input" id="search" type="search" placeholder="Find a recipe, ingredient or tag…"></div>
   <div class="categories" role="group" aria-label="Recipe categories"></div>
   <section class="shelf"><div class="shelf-heading">
    <div><h2>Your cookbooks</h2><p>${count(books.length,'cookbook')}</p></div>
@@ -126,7 +113,7 @@ function individual(book,owner,n,editable,connected){
    '<p>The first recipe will appear here when someone shares it with the cookbook.</p>'}</section>`:''}`;
 }
 
-export function renderLibrary({shell,books,book,recipes,people,profile,editable,connected,favourites,photo,restore,onOpen}){
+export function renderLibrary({shell,catalog,books,book,recipes,people,profile,editable,connected,favourites,photo,restore,onOpen}){
  const state=restore||{query:'',category:'',all:false,favourites:false,sort:'recent',page:1};
  const bookMap=new Map(books.map(b=>[b.id,b]));
  const owner=b=>people.get(b.owner_id)?.name||'Cookbook keeper';
@@ -178,7 +165,7 @@ export function renderLibrary({shell,books,book,recipes,people,profile,editable,
  const cats=find('.categories'),summary=find('.results-summary'),list=find('.result-list');
  const search=find('#search'),sort=find('.sort select');
  function update(){
-  const data=libraryResults(recipes,state,favourites);
+  const data=libraryResults(recipes,state,favourites,catalog);
   state.page=data.page;
   const searching=!!(state.query.trim()||state.category||state.all);
   if(!book){find('.shelf').hidden=searching;find('.catalogue').hidden=!searching;}

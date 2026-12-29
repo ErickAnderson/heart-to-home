@@ -1,3 +1,4 @@
+import {initialCategories,normalizeTags,splitLegacyLabels} from './categories.js';
 import {decodeRecipeText} from './import-parser.js';
 import {slugify,normalizeIngredients,originalSystem} from './ingredients.js';
 import {createClient} from '@supabase/supabase-js';
@@ -8,7 +9,7 @@ export const connected=!!(url&&key&&!key.startsWith('your-'));
 export const client=connected?createClient(url,key):null;
 let db,state;
 const uuid=()=>crypto.randomUUID();
-async function local(){if(state)return state;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('heart-to-home-local',1);r.onupgradeneeded=()=>r.result.createObjectStore('app');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});state=await new Promise((resolve,reject)=>{const r=db.transaction('app').objectStore('app').get('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!state){const people=[['Erick','Indaiatuba','BR'],['Tara','Barrie','CA'],['Sandy','',''],['Haley','','']].map(([name,city,country])=>({id:uuid(),name,city,country,measurements:'metric',temperature:'c'}));const book={id:uuid(),name:'The Sunday Table',owner_id:people[0].id};state={profiles:people,cookbooks:[book],members:people.slice(1).map(p=>({cookbook_id:book.id,user_id:p.id,role:'editor'})),recipes:Object.entries(samples).map(([slug,r])=>({id:uuid(),cookbook_id:book.id,author_id:people.find(p=>p.name===r.author).id,title:r.name,story:r.story,ingredients:r.ingredients,steps:r.steps,servings:slug==='christmas'?24:slug==='brigadeiro'?20:4,yield_unit:slug==='christmas'?'cookies':slug==='brigadeiro'?'pieces':'servings',minutes:r.time.includes('hr')?75:parseInt(r.time)||20,tags:[r.diet||'Favourite'],photo_path:'sample:'+r.photo,source_url:'',revision:1,created_at:new Date().toISOString()})),recipe_attachments:[],recipe_links:[],comments:[],groceries:[],favourites:[],invites:[]};await persist();}state.recipe_attachments||=[];let changed=false;const seen=new Set();for(const r of state.recipes){if(!r.slug){let base=slugify(r.title),candidate=base,n=1;while(seen.has(candidate))candidate=base+'-'+(++n);r.slug=candidate;changed=true;}seen.add(r.slug);if(!r.status){r.status='published';changed=true;}if(!r.entry_measurements){r.entry_measurements=originalSystem(r.ingredients);changed=true;}}if(changed)await persist();return state;}
+async function local(){if(state)return state;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('heart-to-home-local',1);r.onupgradeneeded=()=>r.result.createObjectStore('app');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});state=await new Promise((resolve,reject)=>{const r=db.transaction('app').objectStore('app').get('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!state){const people=[['Erick','Indaiatuba','BR'],['Tara','Barrie','CA'],['Sandy','',''],['Haley','','']].map(([name,city,country])=>({id:uuid(),name,city,country,measurements:'metric',temperature:'c'}));const book={id:uuid(),name:'The Sunday Table',owner_id:people[0].id};state={profiles:people,cookbooks:[book],members:people.slice(1).map(p=>({cookbook_id:book.id,user_id:p.id,role:'editor'})),recipes:Object.entries(samples).map(([slug,r])=>({id:uuid(),cookbook_id:book.id,author_id:people.find(p=>p.name===r.author).id,title:r.name,story:r.story,ingredients:r.ingredients,steps:r.steps,servings:slug==='christmas'?24:slug==='brigadeiro'?20:4,yield_unit:slug==='christmas'?'cookies':slug==='brigadeiro'?'pieces':'servings',minutes:r.time.includes('hr')?75:parseInt(r.time)||20,tags:[r.diet||'Favourite'],photo_path:'sample:'+r.photo,source_url:'',revision:1,created_at:new Date().toISOString()})),recipe_attachments:[],recipe_links:[],comments:[],groceries:[],favourites:[],invites:[]};await persist();}state.recipe_attachments||=[];let changed=false;const seen=new Set();for(const r of state.recipes){if(!r.categories){Object.assign(r,splitLegacyLabels(r));changed=true;}if(!r.slug){let base=slugify(r.title),candidate=base,n=1;while(seen.has(candidate))candidate=base+'-'+(++n);r.slug=candidate;changed=true;}seen.add(r.slug);if(!r.status){r.status='published';changed=true;}if(!r.entry_measurements){r.entry_measurements=originalSystem(r.ingredients);changed=true;}}if(changed)await persist();return state;}
 async function persist(){await new Promise((resolve,reject)=>{const tx=db.transaction('app','readwrite');tx.objectStore('app').put(state,'state');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 export async function user(){if(client){const {data,error}=await client.auth.getSession();if(error)throw error;return data.session?.user;}await local();return {id:state.profiles[0].id};}
 export async function select(table,filters={}){
@@ -16,7 +17,7 @@ export async function select(table,filters={}){
  if(client){
   // A library can span more than one API page. Read it in a stable order
   // before applying the user's category, sort and ten-recipe page.
-  const paged=table==='recipes'||table==='cookbooks';
+  const paged=table==='recipe_categories'||table==='recipes'||table==='cookbooks';
   const size=500;
   for(let start=0;;start+=size){
    let q=client.from(table).select('*');
@@ -32,9 +33,24 @@ export async function select(table,filters={}){
  }
  return table==='recipes'?rows.map(decodeRecipeText):rows;
 }
+export async function categoryNames(){
+ if(!client)return initialCategories;
+ const rows=await select('recipe_categories');
+ return rows.sort((a,b)=>a.id-b.id).map(row=>row.name);
+}
+export async function isAdmin(id){
+ return connected&&(await select('app_admins',{user_id:id})).length===1;
+}
 export async function put(table,row,existing=false,revision){
  if(table==='recipes')row=decodeRecipeText(row);
- if(client){let q=existing?client.from(table).update(row).eq('id',row.id):client.from(table).insert(row);if(revision!==undefined)q=q.eq('revision',revision);const {data,error}=await q.select().single();if(error)throw error;return data;}await local();const saved={id:uuid(),revision:1,created_at:new Date().toISOString(),...row};if(table==='recipes'&&!existing){const base=slugify(row.title);let slug=base,n=1;while(state.recipes.some(r=>r.slug===slug))slug=base+'-'+(++n);saved.slug=slug;saved.entry_measurements=row.entry_measurements||originalSystem(row.ingredients);saved.status=row.status||'published';}if(existing){const i=state[table].findIndex(x=>x.id===row.id);if(i<0)throw Error('This item no longer exists');if(revision!==undefined&&state[table][i].revision!==revision)throw Error('This recipe changed. Reopen it before saving.');saved.revision=(state[table][i].revision||0)+1;state[table][i]={...state[table][i],...row,revision:saved.revision};}else state[table].push(saved);await persist();return saved;}
+ if(client){let q=existing?client.from(table).update(row).eq('id',row.id):client.from(table).insert(row);if(revision!==undefined)q=q.eq('revision',revision);const {data,error}=await q.select().single();if(error)throw error;return data;}await local();
+ if(table==='recipes'){
+  const original=existing&&state.recipes.find(r=>r.id===row.id);
+  if(original)row={...original,...row};
+  if(!row.categories?.length||row.categories.some(c=>!initialCategories.includes(c)))throw Error('Choose at least one category from the list.');
+  row.tags=normalizeTags(row.tags||[],state.recipes.filter(r=>r.cookbook_id===row.cookbook_id).flatMap(r=>r.tags));
+ }
+ const saved={id:uuid(),revision:1,created_at:new Date().toISOString(),...row};if(table==='recipes'&&!existing){const base=slugify(row.title);let slug=base,n=1;while(state.recipes.some(r=>r.slug===slug))slug=base+'-'+(++n);saved.slug=slug;saved.entry_measurements=row.entry_measurements||originalSystem(row.ingredients);saved.status=row.status||'published';}if(existing){const i=state[table].findIndex(x=>x.id===row.id);if(i<0)throw Error('This item no longer exists');if(revision!==undefined&&state[table][i].revision!==revision)throw Error('This recipe changed. Reopen it before saving.');saved.revision=(state[table][i].revision||0)+1;state[table][i]={...state[table][i],...row,revision:saved.revision};}else state[table].push(saved);await persist();return saved;}
 export async function remove(table,filters){if(client){let q=client.from(table).delete();for(const[k,v]of Object.entries(filters))q=q.eq(k,v);const {error}=await q;if(error)throw error;return;}await local();state[table]=state[table].filter(r=>!Object.entries(filters).every(([k,v])=>r[k]===v));if(table==='recipes'){const ids=new Set(state.recipes.map(r=>r.id));state.comments=state.comments.filter(r=>ids.has(r.recipe_id));state.favourites=state.favourites.filter(r=>ids.has(r.recipe_id));}if(table==='cookbooks'){const ids=new Set(state.cookbooks.map(r=>r.id));for(const t of ['recipes','members','groceries','invites'])state[t]=state[t].filter(r=>ids.has(r.cookbook_id));const recipes=new Set(state.recipes.map(r=>r.id));state.comments=state.comments.filter(r=>recipes.has(r.recipe_id));state.favourites=state.favourites.filter(r=>recipes.has(r.recipe_id));}await persist();}
 export async function people(book){if(!client){await local();const owner=state.cookbooks.find(b=>b.id===book)?.owner_id;const ids=new Set([owner,...state.members.filter(m=>m.cookbook_id===book).map(m=>m.user_id)]);return structuredClone(state.profiles.filter(p=>ids.has(p.id)));}const {data,error}=await client.rpc('book_people',{book});if(error)throw error;return data;}
 export async function acceptInvite(token){if(!client)throw Error('Invitations between accounts become available when shared sign-in is connected.');const {data,error}=await client.rpc('accept_invite',{invite_token:token});if(error)throw error;return data;}
