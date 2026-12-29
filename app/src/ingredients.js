@@ -20,18 +20,31 @@ function kitchenFraction(value){const whole=Math.floor(value);let best=0,error=I
 const densities=[[/^(?:plain |all[- ]purpose |self[- ]raising |bread )?flour$/i,120,'g'],[/^(?:unsalted |salted )?butter$/i,227,'g'],[/^(?:white |granulated |caster |brown )?sugar$/i,200,'g'],[/^(?:icing|powdered|confectioners') sugar$/i,120,'g'],[/^(?:unsweetened )?cocoa(?: powder)?$/i,85,'g'],[/^(?:sweetened )?condensed milk$/i,306,'g'],[/^golden syrup$/i,340,'g'],[/^(?:grated )?parmesan$/i,100,'g'],[/^(?:chocolate )?sprinkles$/i,160,'g'],[/^(?:whole |skim |oat |almond )?milk$/i,240,'ml'],[/^water$/i,240,'ml'],[/^(?:extra virgin )?olive oil$/i,216,'ml']];
 const fmtMetric=v=>v>=10?String(Math.round(v)):String(Number(v.toFixed(1)));
 function amountValues(value){return String(value).split(/[–]/).map(quantity);}
+function ingredientLine(row,amount=row.amount,unit=row.unit){
+ const base=[amount,unit==='whole'?'':unit,row.ingredient].filter(Boolean).join(' ').trim();
+ const notes=row.notes.trim();
+ if(!notes)return base;
+ // Punctuation belongs to the cook. Keep one comma if either field supplies it.
+ if(base.endsWith(',')||notes.startsWith(',')){
+  return (base.replace(/,+$/,'').trimEnd()+', '+notes.replace(/^(,\s*)+/,'')).trimEnd();
+ }
+ return [base,notes].filter(Boolean).join(' ');
+}
 export function formatIngredient(input,ratio=1,system='metric'){
- const r=parseIngredient(input),values=amountValues(r.amount);if(typeof input==='string'&&!r.amount)return input.trim();if(!r.amount||values.some(v=>v===null||!Number.isFinite(v)))return [r.amount,r.unit==='whole'?'':r.unit,r.ingredient].filter(Boolean).join(' ')+(r.notes?', '+r.notes:'');
+ const r=parseIngredient(input),values=amountValues(r.amount);
+ if(typeof input==='string'&&!r.amount)return input.trim();
+ if(!r.amount||values.some(v=>v===null||!Number.isFinite(v)))return ingredientLine(r);
  let unit=r.unit,nums=values.map(v=>v*ratio),home=['cup','tbsp','tsp'].includes(unit),metric=['g','kg','ml','L'].includes(unit),approx=false;
  const density=densities.find(([re])=>re.test(r.ingredient));
  if(system==='home'&&metric){let volume=unit==='ml'?nums:unit==='L'?nums.map(x=>x*1000):null;if(!volume&&density)volume=nums.map(x=>x*(unit==='kg'?1000:1)*240/density[1]);if(volume){const min=Math.min(...volume),factor=min>=60?240:min>=15?15:5;unit=factor===240?'cup':factor===15?'tbsp':'tsp';nums=volume.map(v=>v/factor);approx=true;home=true;}}
  if(system==='metric'&&home){const factor=unit==='cup'?240:unit==='tbsp'?15:5;nums=nums.map(x=>x*factor);unit='ml';if(density&&density[2]==='g'){nums=nums.map(v=>v*density[1]/240);unit='g';approx=true;}home=false;}
  if(system==='metric'&&unit==='kg'){nums=nums.map(v=>v*1000);unit='g';}if(system==='metric'&&unit==='L'){nums=nums.map(v=>v*1000);unit='ml';}
  const number=nums.map(v=>home?kitchenFraction(v):unit==='whole'?String(Number(v.toFixed(2))):fmtMetric(v)).join('–');
- return `${approx?'≈ ':''}${number}${unit==='whole'?'':' '+(unit==='cup'&&nums.length===1&&nums[0]>1?'cups':unit)} ${r.ingredient}${r.notes?', '+r.notes:''}`;
+ const label=unit==='cup'&&nums.length===1&&nums[0]>1?'cups':unit;
+ return ingredientLine(r,(approx?'≈ ':'')+number,label);
 }
 export function originalSystem(items){const rows=normalizeIngredients(items);const home=rows.filter(r=>['cup','tsp','tbsp'].includes(r.unit)).length,metric=rows.filter(r=>['g','kg','ml','L'].includes(r.unit)).length;return home>metric?'home':'metric';}
-export function ingredientText(row){const r=parseIngredient(row);return [r.amount,r.unit==='whole'?'':r.unit,r.ingredient].filter(Boolean).join(' ')+(r.notes?', '+r.notes:'');}
+export function ingredientText(row){return ingredientLine(parseIngredient(row));}
 export function scaleIngredient(row,ratio){const r=parseIngredient(row);r.amount=amountValues(r.amount).map(n=>Number.isFinite(n)&&n!==null?String(Number((n*ratio).toFixed(6))):'').join('–');return r;}
 export function validateIngredients(rows){if(!rows.length)throw Error('Add at least one ingredient.');for(const r of rows){if(!r.ingredient.trim())throw Error('Every ingredient needs a name.');if(r.amount&&!amountValues(r.amount).every(v=>Number.isFinite(v)&&v>0))throw Error('Use a positive amount, decimal or fraction such as 1/2.');if(!units.includes(r.unit))throw Error('Choose a listed ingredient unit.');}return rows;}
 export function slugify(title){return String(title).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100)||'recipe';}

@@ -12,10 +12,17 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
  const {data:invite}=await admin.client.from('invites').insert({cookbook_id:book.id,role:'editor'}).select().single();await owner.client.rpc('accept_invite',{invite_token:invite.token});
  const ownerContext=await browser.newContext(),adminContext=await browser.newContext();const page=await ownerContext.newPage(),adminPage=await adminContext.newPage();
  try{
- await signIn(page,owner);await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByLabel('Recipe name',{exact:true}).fill('Butter biscuits');await row(page,0,'butter','100','g','softened');await page.getByRole('button',{name:'Add ingredient',exact:true}).click();await row(page,1,'flour','1/3','cup');await page.getByLabel('Instructions · one step per line').fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Save recipe',exact:true}).click();
- await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.locator('#ingredient-list')).toContainText('100 g butter, softened');
+ await signIn(page,owner);await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByLabel('Recipe name',{exact:true}).fill('Butter biscuits');await row(page,0,'butter','100','g','softened');await page.getByRole('button',{name:'Add ingredient',exact:true}).click();await row(page,1,'flour','1/3','cup');
+ await page.getByRole('button',{name:'Add ingredient',exact:true}).click();
+ await row(page,2,'oil','1','tbsp',', vegetable, peanut or canola');
+ await page.getByLabel('Instructions · one step per line').fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Save recipe',exact:true}).click();
+ await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.locator('#ingredient-list')).toContainText('1 tbsp oil, vegetable, peanut or canola');
+ await page.reload();
+ await expect(page.locator('#ingredient-list')).toContainText('1 tbsp oil, vegetable, peanut or canola');
  await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1/2 cup butter');await expect(page.locator('#ingredient-list')).toContainText('1/3 cup flour');
  await page.getByLabel('Metric',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('40 g flour');
+ await expect(page.locator('#ingredient-list')).toContainText('100 g butter softened');
+ await expect(page.locator('#ingredient-list')).toContainText('15 ml oil, vegetable, peanut or canola');
  const recipeURL=page.url();const {data:stored}=await owner.client.from('recipes').select().eq('title','Butter biscuits').single();await page.goto(recipeURL.replace('butter-biscuits',stored.id));await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toBeVisible();await page.getByRole('button',{name:'Copy recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Butter biscuits (copy)');await expect(page.getByRole('link',{name:'Edit recipe',exact:true})).toBeVisible();await page.goto(recipeURL);
  await signIn(adminPage,admin);await adminPage.goto(recipeURL);await expect(adminPage.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await expect(adminPage.getByRole('button',{name:'Delete recipe',exact:true})).toBeVisible();
  await adminPage.goto(recipeURL.replace('#recipe/','#edit/'));await expect(adminPage.locator('#recipe-form')).toHaveCount(0);await expect(adminPage.locator('main')).toContainText('Only the person');
