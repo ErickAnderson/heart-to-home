@@ -24,11 +24,20 @@ test('quantity controls, native pickers and direct recipe actions work without e
 test('account and people actions have clear touch buttons and safe removal',async({page},testInfo)=>{
  await page.goto('/');await page.getByRole('link',{name:'Your profile',exact:true}).click();
  const download=page.getByRole('button',{name:'Download cookbook recipes',exact:true});await expect(download.locator('svg')).toHaveCount(1);await download.scrollIntoViewIfNeeded();expect((await download.boundingBox()).height).toBeGreaterThanOrEqual(44);
- const downloaded=page.waitForEvent('download');await download.click();expect((await downloaded).suggestedFilename()).toBe('heart-to-home-recipes.json');await page.screenshot({path:testInfo.outputPath('account-actions.png')});
+ const downloaded=page.waitForEvent('download');await download.click();expect((await downloaded).suggestedFilename()).toBe('Heart to Home recipes.cookbook');await page.screenshot({path:testInfo.outputPath('account-actions.png')});
  await page.getByRole('link',{name:'Our people',exact:true}).click();await expect(page.locator('.person')).toHaveCount(4);
+ await page.getByText('Import saved recipes',{exact:true}).click();
+ await expect(page.getByLabel('Cookbook file')).toBeVisible();
+ await expect(page.locator('main')).not.toContainText(/json/i);
+ await page.getByText('Paste a saved copy instead').click();
+ await expect(page.getByLabel('Paste your saved cookbook')).toBeVisible();
  const remove=page.getByRole('button',{name:'Remove Sandy from cookbook',exact:true});await expect(remove.locator('svg')).toHaveCount(1);await expect(remove).toHaveClass(/btn-outline/);await remove.scrollIntoViewIfNeeded();expect((await remove.boundingBox()).height).toBeGreaterThanOrEqual(44);
  page.once('dialog',dialog=>dialog.dismiss());await remove.click();await expect(page.locator('.person')).toHaveCount(4);await page.screenshot({path:testInfo.outputPath('people-actions.png'),fullPage:true});
  page.once('dialog',dialog=>dialog.accept());await remove.click();await expect(page.locator('.person')).toHaveCount(3);
  await expect(page.locator('#new-book')).toHaveCount(0);await expect(page.getByRole('button',{name:'Delete this cookbook',exact:true}).locator('svg')).toHaveCount(1);
+ await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+ await page.getByText('Paste a recipe',{exact:true}).click();
+ await expect(page.getByLabel('Paste recipe text')).toBeVisible();
+ await expect(page.locator('main')).not.toContainText(/json/i);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

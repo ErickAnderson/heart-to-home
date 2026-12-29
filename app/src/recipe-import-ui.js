@@ -1,4 +1,6 @@
 import {escapeHTML as e} from './domain.js';
+import {recipeFromText,structuredRecipe} from './import-parser.js';
+import {splitLegacyLabels} from './categories.js';
 
 export const importFailure='We couldn’t automatically import this recipe from the website. You can still add it by pasting the recipe text or entering the details below.';
 
@@ -14,7 +16,6 @@ export function offerFallback(form,url,status){
  status.textContent=importFailure;
  const paste=document.querySelector('#paste-recipe');
  paste.open=true;
- paste.querySelector('summary').textContent='Paste recipe text';
  form.elements.source_url.value=url;
  form.dataset.failedUrl=url;
  if(form.elements.servings.value===form.elements.servings.defaultValue)form.elements.servings.value='';
@@ -49,4 +50,27 @@ export function highlightMissing(form){
  form.addEventListener('click',event=>{
   if(event.target.closest('[data-action]'))queueMicrotask(update);
  });
+}
+
+export function parsePastedRecipe(text){
+ return /^[\[{]/.test(text)?structuredRecipe(JSON.parse(text)):recipeFromText(text);
+}
+
+export async function readCookbook(source){
+ if(source==='')throw Error('Paste your saved cookbook first.');
+ if(!source)throw Error('Choose a cookbook file first.');
+ let recipes;
+ try{
+  const text=typeof source==='string'?source:await source.text();
+  recipes=JSON.parse(text)?.recipes;
+ }catch{
+  throw Error('We couldn’t read this copy. Try a cookbook downloaded from Heart to Home.');
+ }
+ if(!Array.isArray(recipes)||!recipes.length)throw Error('No recipes found. Choose a saved cookbook that contains recipes.');
+ if(recipes.length>200)throw Error('You can import up to 200 recipes at a time.');
+ try{
+  return recipes.map(recipe=>splitLegacyLabels(structuredRecipe(recipe)));
+ }catch{
+  throw Error('We couldn’t read one of the recipes. Try downloading the cookbook again.');
+ }
 }

@@ -61,7 +61,7 @@ for(const method of ['manual','link','paste-text','paste-json','pdf','png','jpg'
  const cases=['manual','copy','cookbook-json'].includes(method)?manualCases:['pdf','png','jpg','scanned-pdf'].includes(method)?sources.documents:sources.links;
  for(const original of cases.filter(c=>!process.env.IMPORT_CASE||c.id===process.env.IMPORT_CASE)){
   const c=['png','jpg','scanned-pdf'].includes(method)&&original.ocrCheck?{...original,check:original.ocrCheck}:original;
-  const book=await ok(author.from('cookbooks').insert({name:method+' '+c.id,owner_id:authorUser.id}).select().single());const invite=await ok(author.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());await ok(observer.rpc('accept_invite',{invite_token:invite.token}));
+  const book=await ok(author.from('cookbooks').insert({name:(method==='cookbook-json'?'Saved recipes':method)+' '+c.id,owner_id:authorUser.id}).select().single());const invite=await ok(author.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());await ok(observer.rpc('accept_invite',{invite_token:invite.token}));
   const started=Date.now();try{
    await login(page,book);
    if(['manual','copy','cookbook-json'].includes(method)){
@@ -70,12 +70,34 @@ for(const method of ['manual','link','paste-text','paste-json','pdf','png','jpg'
     if(method==='cookbook-json'){
      await page.getByRole('link',{name:'Your profile',exact:true}).click();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download cookbook recipes',exact:true}).click();const download=await promise;const exported=fs.readFileSync(await download.path(),'utf8');
      const original=(await ok(author.from('recipes').select().eq('cookbook_id',book.id)))[0];await ok(author.from('recipes').delete().eq('id',original.id));
-     await page.getByRole('link',{name:'Our people',exact:true}).click();await page.getByText('Import a cookbook export',{exact:true}).click();await page.locator('#collection-json').fill(exported);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Import recipes',exact:true}).click();await expect(page.locator('.draft-card')).toHaveCount(1);expect(await ok(observer.from('recipes').select().eq('cookbook_id',book.id))).toHaveLength(0);await page.getByRole('link',{name:'Review recipe',exact:true}).click();await reviewAndPublish(page,c,book,testInfo,method);
+     await page.getByRole('link',{name:'Our people',exact:true}).click();
+     await page.getByText('Import saved recipes',{exact:true}).click();
+     const file=page.getByLabel('Cookbook file');
+     const button=page.getByRole('button',{name:'Import recipes',exact:true});
+     if(c.id==='christmas'){
+      await file.setInputFiles({name:'broken.cookbook',mimeType:'application/octet-stream',buffer:Buffer.from('{')});
+      await button.click();
+      await expect(page.locator('#notice')).toContainText('We couldn’t read this copy.');
+      await expect(page.locator('body')).not.toContainText(/json/i);
+     }
+     if(c.id==='poutine'){
+      await page.getByText('Paste a saved copy instead').click();
+      await page.getByLabel('Paste your saved cookbook').fill(exported);
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Import pasted recipes',exact:true}).click();
+     }else{
+      const legacy=c.id==='brigadeiro';
+      await file.setInputFiles({name:legacy?'heart-to-home-recipes.json':download.suggestedFilename(),
+       mimeType:legacy?'application/json':'application/octet-stream',buffer:Buffer.from(exported)});
+      page.once('dialog',d=>d.accept());
+      await button.click();
+     }
+     await expect(page.locator('.draft-card')).toHaveCount(1);expect(await ok(observer.from('recipes').select().eq('cookbook_id',book.id))).toHaveLength(0);await page.getByRole('link',{name:'Review recipe',exact:true}).click();await reviewAndPublish(page,c,book,testInfo,method);
     }
    }else{
     await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByRole('checkbox',{name:'Dinner',exact:true}).check();
     if(method==='link'){await page.locator('#import-url').fill(c.url);await page.getByRole('button',{name:'Import from link',exact:true}).click();}
-    else if(method.startsWith('paste')){await page.getByText('Paste recipe text or Recipe JSON',{exact:true}).click();const r=payload(c),text=method==='paste-json'?JSON.stringify(r):[r.name,'Serves: '+c.servings,'Ingredients',...r.recipeIngredient.map(clean),'Directions',...schemaSteps(r.recipeInstructions).map((x,i)=>(i+1)+'. '+x)].join('\n');await page.locator('#import-text').fill(text);await page.getByRole('button',{name:'Import pasted recipe',exact:true}).click();}
+    else if(method.startsWith('paste')){await page.getByText('Paste a recipe',{exact:true}).click();const r=payload(c),text=method==='paste-json'?JSON.stringify(r):[r.name,'Serves: '+c.servings,'Ingredients',...r.recipeIngredient.map(clean),'Directions',...schemaSteps(r.recipeInstructions).map((x,i)=>(i+1)+'. '+x)].join('\n');await page.locator('#import-text').fill(text);await page.getByRole('button',{name:'Import pasted recipe',exact:true}).click();}
     else{const file=c.id+(method==='scanned-pdf'?'-scan.pdf':'.'+method);await page.locator('#recipe-import-file').setInputFiles(method==='jpg'&&c.id==='alberta'?{name:c.id+'.jpeg',mimeType:'image/jpeg',buffer:fs.readFileSync(path.join(root,file))}:path.join(root,file));await page.getByRole('button',{name:'Import from file',exact:true}).click();}
     await reviewAndPublish(page,c,book,testInfo,method);
     if(method==='link')await expect(page.getByRole('link',{name:/Source:/})).toHaveAttribute('href',c.url);
@@ -94,7 +116,7 @@ for(const group of ['unsupported','oversized','corrupt','unsafe-links','partial-
    if(group==='unsafe-links'){
     const url=['http://127.0.0.1:54421/','https://example.com/recipe','https://169.254.169.254/latest/meta-data/'][i];await page.locator('#import-url').fill(url);await page.getByRole('button',{name:'Import from link',exact:true}).click();await expect(page.locator('#import-status')).toContainText('We couldn’t automatically import');
    }else if(group==='partial-text'){
-    const input=['Partial ingredients\nIngredients\n1 cup water','Partial method\nDirections\n1. Mix.','Partial title'][i];await page.getByText('Paste recipe text or Recipe JSON',{exact:true}).click();await page.locator('#import-text').fill(input);await page.getByRole('button',{name:'Import pasted recipe',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();await expect(page.locator('#form-status')).toContainText('could not be identified');
+    const input=['Partial ingredients\nIngredients\n1 cup water','Partial method\nDirections\n1. Mix.','Partial title'][i];await page.getByText('Paste a recipe',{exact:true}).click();await page.locator('#import-text').fill(input);await page.getByRole('button',{name:'Import pasted recipe',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();await expect(page.locator('#form-status')).toContainText('could not be identified');
     await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();
     await page.getByLabel('Yield',{exact:true}).fill('1');const row=page.locator('.ingredient-editor-row').first();await row.locator('[data-part=ingredient]').fill('water');await row.locator('[data-part=amount]').fill('1');await row.locator('[data-part=unit]').selectOption('cup');await page.getByLabel('Instructions · one step per line').fill('Mix carefully.');await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.locator('#ingredient-list')).toContainText('water');
    }else{

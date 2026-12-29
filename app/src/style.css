@@ -60,7 +60,7 @@ button,a,input,select,textarea,summary{scroll-margin-block:110px}
 .review-summary,#import-status:not(:empty){background:#fbefc7;color:var(--ink);padding:14px 16px;border-left:4px solid #9a6516;border-radius:8px;font-size:15px;overflow-wrap:anywhere}
 #recipe-form .needs-review{background:#fff7de;border-color:#996420;box-shadow:inset 3px 0 #996420}
 #recipe-form .category-picker.needs-review{padding:10px;border-radius:10px}
-#paste-recipe summary{min-height:44px;padding:12px 0;cursor:pointer}
+#cookbook-import summary,#paste-recipe summary{min-height:44px;padding:12px 0;cursor:pointer}
 .source-credit{font-size:14px;overflow-wrap:anywhere;line-height:1.5}
 .source-credit a,.library .recipe-card .source-credit a{color:var(--plum);text-decoration:underline;text-underline-offset:3px;display:inline-block;min-height:44px;padding:10px 0}
 .source-credit a:active{background:#efe1e8}
