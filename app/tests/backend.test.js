@@ -34,6 +34,14 @@ test('real Auth + database enforce author ownership, private drafts, sharing and
   for(const c of [keeper,other]){const edited=await result(c.from('recipes').update({title:'Forbidden edit'}).eq('id',published.id).select());assert.equal(edited.length,0,'Only author may edit, including when the other user is admin');}
   const changed=await result(author.from('recipes').update({title:'Renamed recipe'}).eq('id',published.id).select().single());assert.equal(changed.slug,published.slug,'Renaming preserves existing links');
   const forged=await author.from('recipes').update({author_id:users[0].id}).eq('id',published.id);assert.ok(forged.error,'Author cannot be reassigned');
+  const partial=await result(author.from('recipes').insert({...base,title:'',categories:[],servings:null,
+   source_url:'https://example.org/recipe',source_author:'Recipe writer',status:'draft'}).select().single());
+  assert.equal(partial.servings,null);
+  assert.equal((await result(keeper.from('recipes').select().eq('id',partial.id))).length,0);
+  for(const changes of [{categories:['unknown']},{status:'published',title:'Test',servings:1},
+   {status:'published',title:'Test',categories:['Lunch']}]){
+   assert.ok((await author.from('recipes').update(changes).eq('id',partial.id)).error);
+  }
   const draft=await result(author.from('recipes').insert({...base,title:'Private import',status:'draft'}).select().single());
   for(const c of [keeper,other,client()]){const data=await result(c.from('recipes').select().eq('id',draft.id));assert.equal(data.length,0,'Private drafts are visible only to uploader');}
   const notDeleted=await result(keeper.from('recipes').delete().eq('id',draft.id).select());assert.equal(notDeleted.length,0,'Admin cannot access private drafts');

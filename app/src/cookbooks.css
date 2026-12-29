@@ -26,7 +26,7 @@
 .shelf .field{margin:0 0 12px}
 .shelf .form-actions{margin:12px 0 0}
 .cookbook-grid,.library .recipe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.cookbook-card,.library .recipe-card a{display:flex;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:13px;text-decoration:none;color:var(--ink);background:var(--paper);cursor:pointer}
+.cookbook-card,.library .recipe-card>a{display:flex;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:13px;text-decoration:none;color:var(--ink);background:var(--paper);cursor:pointer}
 .cookbook-card{flex-direction:column}
 .cookbook-card:nth-child(3n+1){--cover:var(--selected)}
 .cookbook-card:nth-child(3n){--cover:#e9e2d3}
@@ -66,7 +66,7 @@
 .sort .select{padding:8px 34px 8px 12px;min-height:44px;font-size:14px;color:var(--ink)}
 .result-list>.btn{margin-bottom:12px}
 .library .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.library .recipe-card a{min-height:106px;height:100%}
+.library .recipe-card>a{min-height:106px;height:100%}
 .recipe-card .book-cover{width:29%;max-width:125px}
 .recipe-card .book-cover .app-icon{width:26px;height:26px}
 .recipe-card .book-copy{padding:12px}
@@ -84,9 +84,9 @@
 .library-empty p{max-width:450px}
 .library-empty>.app-icon{width:70px;height:70px;padding:18px;background:var(--cover);color:var(--plum);border-radius:50%;stroke-width:1.2}
 .library-empty .btn{margin-top:6px}
-.library :is(.cookbook-card,.recipe-card a):is(:active,.is-pressed){background:#f5eedf;border-color:var(--plum)}
+.library :is(.cookbook-card,.recipe-card>a):is(:active,.is-pressed){background:#f5eedf;border-color:var(--plum)}
 @media(hover:hover) and (pointer:fine){
- .library :is(.cookbook-card,.recipe-card a):hover{border-color:#b994a6;background:#fffaf0;box-shadow:0 3px 12px #302d2a12}
+ .library :is(.cookbook-card,.recipe-card>a):hover{border-color:#b994a6;background:#fffaf0;box-shadow:0 3px 12px #302d2a12}
 }
 @media(max-width:920px){
  .individual .recipe-grid{grid-template-columns:1fr}

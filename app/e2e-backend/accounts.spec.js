@@ -29,7 +29,10 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByRole('checkbox',{name:'Dinner',exact:true}).check();await page.locator('#import-url').fill('https://ohsheglows.com/in-the-buff-smoothie-bowl/');await page.getByRole('button',{name:'Import from link',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Publish',exact:true})).toBeVisible();await page.screenshot({path:'test-results/import-review-mobile.png',fullPage:true});const reviewURL=page.url();
  const {data:drafts}=await owner.client.from('recipes').select().eq('status','draft');expect(drafts).toHaveLength(1);const draft=drafts[0];
  const {data:hidden}=await admin.client.from('recipes').select().eq('id',draft.id);expect(hidden).toHaveLength(0);
- await page.getByRole('link',{name:'My drafts',exact:true}).click();await expect(page.locator('.draft-card')).toHaveCount(1);await page.reload();await expect(page.locator('.draft-card')).toHaveCount(1);await page.goto(reviewURL);await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page).toHaveURL(/#recipe\/in-the-buff/);await expect(page.getByRole('link',{name:/Source:/})).toHaveAttribute('href',/ohsheglows.com/);
+ await page.getByRole('link',{name:'My drafts',exact:true}).click();await expect(page.locator('.draft-card')).toHaveCount(1);await page.reload();await expect(page.locator('.draft-card')).toHaveCount(1);await page.goto(reviewURL);
+ await expect(page.getByLabel('Yield',{exact:true})).toHaveValue('');
+ await page.getByLabel('Yield',{exact:true}).fill('2');
+ await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page).toHaveURL(/#recipe\/in-the-buff/);await expect(page.getByRole('link',{name:/Source:/})).toHaveAttribute('href',/ohsheglows.com/);
  const {data:link}=await admin.client.from('recipe_links').insert({recipe_id:draft.id}).select().single();const guestContext=await browser.newContext();const guest=await guestContext.newPage();await guest.goto(page.url().replace(/#.*$/,'#shared/'+draft.slug+'/'+link.token));await expect(guest.locator('h1')).toHaveText(draft.title);await expect(guest.getByRole('link',{name:'Edit recipe',exact:true})).toHaveCount(0);await guest.getByLabel('Metric',{exact:true}).check();await expect(guest.locator('#ingredient-list')).toBeVisible();await guestContext.close();
  const {data:visible}=await admin.client.from('recipes').select().eq('id',draft.id);expect(visible).toHaveLength(1);
  await adminPage.getByRole('link',{name:'Our people',exact:true}).click();await expect(adminPage.locator('.person')).toHaveCount(2);
@@ -81,9 +84,10 @@ test('imported entities are decoded in the saved draft and after publishing and 
   }}}));
   await page.locator('#import-url').fill('https://www.recipetineats.com/kimchi-fried-rice/');
   await page.getByRole('button',{name:'Import from link',exact:true}).click();
-  const prompt=page.getByRole('dialog');
-  await prompt.getByLabel('Dinner').check();
-  await prompt.getByRole('button',{name:'Continue'}).click();
+  await expect(page.locator('.category-picker.needs-review')).toBeVisible();
+  await expect(page.getByLabel('Yield',{exact:true})).toHaveValue('');
+  await page.getByLabel('Yield',{exact:true}).fill('2');
+  await page.getByLabel('Dinner').check();
   const instructions=page.getByLabel('Instructions · one step per line');
   await expect(instructions).toHaveValue(step);
   const stored=async status=>{
@@ -192,14 +196,14 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   await action('Next page').click();
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole('link').click();
-  await action('Save favourite').click();
-  await expect(action('Remove favourite')).toBeVisible();
+  await action('Save favorite').click();
+  await expect(action('Remove favorite')).toBeVisible();
   await page.getByRole('link',{name:'Cookbook',exact:true}).click();
   await expect(sort).toHaveValue('name');
   await expect(action('Page 2')).toHaveAttribute('aria-current','page');
   await expect(category('Dinner')).toHaveAttribute('aria-pressed','true');
   await page.getByLabel('Cookbook options').click();
-  await action('Favourites').click();
+  await action('Favorites').click();
   await expect(cards).toHaveCount(1);
   await expect(page.locator('.recipe-pages')).toHaveCount(0);
   await ok(friend.client.from('recipes').delete().eq('cookbook_id',shared.id));
@@ -254,4 +258,40 @@ test('only app admins can append categories, including while another editor is o
   sql(`delete from public.app_admins where user_id='${admin.id}'`);
   sql(`delete from public.recipe_categories where name='${name}'`);
  }
+});
+
+test('failed links preserve the source in both manual paths and pasted drafts highlight gaps',async({page})=>{
+ const cook=await account('Fallback');
+ const {data:book,error}=await cook.client.from('cookbooks').insert({name:'Fallback',owner_id:cook.id}).select().single();
+ if(error)throw error;
+ try{
+  await signIn(page,cook);
+  await page.setViewportSize({width:320,height:740});
+  await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+  const url='https://example.org/kitchen?name=rice&size=2';
+  await page.route('**/functions/v1/import-recipe',route=>route.fulfill({status:403,json:{error:'403 CORS technical error'}}));
+  await page.locator('#import-url').fill(url);
+  await page.getByRole('button',{name:'Import from link'}).click();
+  await expect(page.locator('#import-status')).toHaveText('We couldn’t automatically import this recipe from the website. You can still add it by pasting the recipe text or entering the details below.');
+  await expect(page.locator('body')).not.toContainText('403');
+  const source=page.getByLabel('Source link (optional)');
+  await expect(source).toHaveValue(url);
+  await expect(page.getByLabel('Recipe name',{exact:true})).toHaveValue('');
+  await page.getByLabel('Paste recipe text').fill('Rice bowl\nIngredients\n1 cup rice\nsalt');
+  await page.getByRole('button',{name:'Import pasted recipe'}).click();
+  await expect(page.locator('h1')).toHaveText('Review your recipe');
+  await page.reload();
+  await expect(source).toHaveValue(url);
+  await expect(page.locator('[data-part=amount]').last()).toHaveValue('');
+  await expect(page.locator('[name=steps],[name=servings],[name=cook_minutes]')).toHaveClass([/needs-review/,/needs-review/,/needs-review/]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByLabel('Yield',{exact:true}).fill('2');
+  await page.getByLabel('Lunch').check();
+  await page.locator('[name=steps]').fill('Cook the rice.');
+  await expect(page.locator('[name=steps]')).not.toHaveClass(/needs-review/);
+  await page.getByRole('button',{name:'Publish'}).click();
+  await expect(page.locator('.source-credit a')).toHaveText('Source: example.org');
+  await page.getByRole('link',{name:'Cookbook',exact:true}).click();
+  await expect(page.locator('.recipe-card .source-credit a')).toHaveAttribute('href',url);
+ }finally{await cook.client.from('cookbooks').delete().eq('id',book.id);}
 });

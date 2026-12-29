@@ -1,11 +1,12 @@
-import {escapeHTML as e} from './domain.js';
+import {appLocale,escapeHTML as e} from './domain.js';
 import {ingredientText,recipeSlug} from './ingredients.js';
+import {sourceCredit} from './recipe-import-ui.js';
 import {icon} from './icons.js';
 
 const perPage=10;
 const count=(n,noun='recipe')=>`${n} ${noun}${n===1?'':'s'}`;
 const key=text=>text.trim().replace(/\s+/gu,' ').toLowerCase();
-const byName=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true});
+const byName=(a,b)=>a.localeCompare(b,appLocale,{sensitivity:'base',numeric:true});
 
 export function invitationToken(value){
  const hash=value.trim().split('#').at(-1);
@@ -52,7 +53,7 @@ function recipeCard(r,book,author){
   <div class="book-copy"><h3>${e(r.title)}</h3>${book?`<p class="result-book">${e(book.name)}</p>`:''}
   <p>${e(meta.join(' · '))}</p>
   <div class="category-tags">${(r.categories||[]).map(t=>`<span>${e(t)}</span>`).join('')}</div></div>
- </a></article>`;
+ </a>${sourceCredit(r)}</article>`;
 }
 function pager({page,pages,start,total,rows}){
  if(pages<2)return '';
@@ -68,7 +69,7 @@ function pager({page,pages,start,total,rows}){
 function moreMenu(connected){
  return `<details class="book-more"><summary class="btn btn-outline" aria-label="Cookbook options">${icon('options')}<span>More</span></summary>
   <div class="book-menu">
-   <button class="btn btn-ghost" data-library="favourites" aria-pressed="false">${icon('favourite')}Favourites</button>
+   <button class="btn btn-ghost" data-library="favourites" aria-pressed="false">${icon('favourite')}Favorites</button>
    <a class="btn btn-ghost" href="#people">${icon('people')}Cookbook settings</a>
    <button class="btn btn-ghost" data-action="pdf-export">${icon('pdf-export')}Make cookbook PDF</button>
    ${connected?`<a class="btn btn-ghost" href="#drafts">${icon('drafts')}My drafts</a>`:''}
@@ -179,13 +180,13 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
   if(active)cats.scrollLeft=Math.max(0,active.offsetLeft-(cats.clientWidth-active.offsetWidth)/2);
   else cats.scrollLeft=0;
   if(!book&&!searching){list.replaceChildren();return;}
-  const label=state.favourites?(state.category?'Favourites · '+data.title:'Favourites'):data.title;
+  const label=state.favourites?(state.category?'Favorites · '+data.title:'Favorites'):data.title;
   summary.innerHTML=`<h2>${e(label)}</h2><p>${count(data.total)}</p>`;
   const reset=`<button class="btn btn-outline" data-library="clear">${icon('close')}Clear filters</button>`;
   list.innerHTML=(state.favourites?reset:'')+(data.total?
    `<div class="recipe-grid">${data.rows.map(r=>recipeCard(r,book?null:bookMap.get(r.cookbook_id),people.get(r.author_id)?.name)).join('')}</div>${pager(data)}`:
-   `<div class="library-empty">${icon('search')}<h3>${state.favourites?'No favourites here yet.':'No recipes found.'}</h3>
-    <p>${state.favourites?'Save a favourite from a recipe to find it here.':'Try another recipe name or ingredient, or clear the filters.'}</p></div>`);
+   `<div class="library-empty">${icon('search')}<h3>${state.favourites?'No favorites here yet.':'No recipes found.'}</h3>
+    <p>${state.favourites?'Save a favorite from a recipe to find it here.':'Try another recipe name or ingredient, or clear the filters.'}</p></div>`);
   loadPhotos(list);
  }
  if(search){
@@ -198,7 +199,7 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
  root.onclick=event=>{
   const button=event.target.closest('button,a');
   if(!button)return;
-  if(button.matches('.recipe-card a'))onOpen({...state,scroll:window.scrollY},button.hash);
+  if(button.matches('.recipe-card>a'))onOpen({...state,scroll:window.scrollY},button.hash);
   const {library,category,page}=button.dataset;
   if(['new-book','join-book','cancel'].includes(library)){
    const previous=find('.shelf-actions [aria-expanded=true]');

@@ -1,4 +1,5 @@
 import {formatIngredient} from './ingredients.js';
+export const appLocale='en-US';
 export const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function flag(code){return /^[A-Z]{2}$/.test(code)?[...code].map(c=>String.fromCodePoint(c.charCodeAt(0)+127397)).join(''):'';}
 export function personLabel(p){return p?.name+(p?.city?' — '+p.city:'')+(p?.country?' '+flag(p.country):'');}

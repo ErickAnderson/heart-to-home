@@ -1,3 +1,4 @@
+import {sites} from '../tests/recipe-sites.js';
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -47,7 +48,29 @@ test('hosted password accounts, family privacy, invitations, imports and persist
   for(const [bucket,folder] of [['avatars',users[0].id],['recipes',book.id]]){
    const path=folder+'/'+tag+'.png';await ok(keeper.storage.from(bucket).upload(path,readFileSync('public/assets/icon-192.png'),{contentType:'image/png'}));uploads.push({bucket,path});await ok(keeper.storage.from(bucket).createSignedUrl(path,60));expect((await outsider.storage.from(bucket).createSignedUrl(path,60)).error).toBeTruthy();
   }
-  const imported=await ok(keeper.functions.invoke('import-recipe',{body:{url:'https://ohsheglows.com/in-the-buff-smoothie-bowl/'}}));expect(imported.recipe.ingredients.length).toBeGreaterThan(2);
+  if(process.env.E2E_IMPORT_SITES){
+   test.setTimeout(240000);
+   for(const [source,title] of sites){
+    await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+    await page.locator('#import-url').fill(source);
+    await page.getByRole('button',{name:'Import from link'}).click();
+    await expect(page.locator('h1'),source).toHaveText('Review your recipe',{timeout:30000});
+    const imported=await ok(keeper.from('recipes').select().eq('cookbook_id',book.id).eq('source_url',source).single());
+    expect(imported.title).toMatch(title);
+    expect(imported.status).toBe('draft');
+    expect(imported.source_author).toBeTruthy();
+    expect(imported.ingredients.length).toBeGreaterThan(0);
+    expect(imported.steps.length).toBeGreaterThan(0);
+    expect(imported.photo_path).toBeNull();
+    expect(await ok(member.from('recipes').select().eq('id',imported.id))).toHaveLength(0);
+    console.log(imported.source_name,imported.ingredients.length,imported.steps.length);
+    await expect(page.getByLabel('Source link (optional)')).toHaveValue(source);
+    await expect(page.getByLabel('Recipe author (optional)')).toHaveValue(imported.source_author);
+   }
+  }else{
+   const imported=await ok(keeper.functions.invoke('import-recipe',{body:{url:sites[0][0]}}));
+   expect(imported.recipe.ingredients.length).toBeGreaterThan(2);
+  }
   const anonymous=client();expect((await anonymous.functions.invoke('import-recipe',{body:{url:'https://ohsheglows.com/in-the-buff-smoothie-bowl/'}})).error).toBeTruthy();
   const link=await ok(keeper.from('recipe_links').insert({recipe_id:recipe.id}).select().single());const shared=await ok(anonymous.rpc('shared_recipe',{link_token:link.token}));expect(shared.title).toBe(recipe.title);expect(shared.author).toBe('Setup Keeper');expect(shared.city).toBeUndefined();
   await page.getByRole('link',{name:'Your profile'}).click();await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.locator('#auth-form')).toBeVisible();await page.getByLabel('Email',{exact:true}).fill(users[0].email);await page.getByLabel('Password',{exact:true}).fill(password);await page.locator('#auth-form').getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('#profile-form')).toBeVisible();await expect(page.getByLabel('City or town')).toHaveValue('Indaiatuba');await page.getByRole('link',{name:'Cookbooks',exact:true}).click();await page.locator('.cookbook-card').first().click();await expect(page.locator('.book-heading h1')).toHaveText(tag);await page.screenshot({path:testInfo.outputPath('hosted-account.png')});

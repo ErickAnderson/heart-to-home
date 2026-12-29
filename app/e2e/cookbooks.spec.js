@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('the shelf and cookbook options work with keyboard navigation and long names',async({page})=>{
  await page.goto('/#book');
+ await expect(page.locator('html')).toHaveAttribute('lang','en-US');
  const button=name=>page.getByRole('button',{name,exact:true});
  const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const create=button('Create a cookbook');
@@ -15,10 +16,10 @@ test('the shelf and cookbook options work with keyboard navigation and long name
  await page.getByLabel('Cookbook options').press('Enter');
  await expect(button('Make cookbook PDF')).toBeVisible();
  await page.keyboard.press('Tab');
- await expect(button('Favourites')).toBeFocused();
+ await expect(button('Favorites')).toBeFocused();
  await page.keyboard.press('Escape');
  await expect(page.getByLabel('Cookbook options')).toBeFocused();
- await expect(button('Favourites')).toBeHidden();
+ await expect(button('Favorites')).toBeHidden();
  await page.getByRole('link',{name:'All cookbooks'}).click();
  await create.press('Enter');
  await expect(page.getByLabel('Cookbook name')).toBeFocused();

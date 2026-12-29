@@ -1,5 +1,9 @@
 {
   "imports": {
-    "entities": "npm:entities@9.0.0"
+    "undici": "npm:undici@6.29.2",
+    "entities": "npm:entities@9.0.0",
+    "linkedom": "npm:linkedom@0.18.15",
+    "ipaddr.js": "npm:ipaddr.js@2.5.0",
+    "robots-parser": "npm:robots-parser@3.1.3"
   }
 }

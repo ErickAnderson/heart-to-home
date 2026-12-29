@@ -14,7 +14,7 @@ test('recipes, cooking, groceries and comments remain usable on small screens',a
  const next=page.getByRole('button',{name:'Next step',exact:true});const b=await next.boundingBox();expect(b.y+b.height).toBeLessThanOrEqual(page.viewportSize().height);
  await next.click();await expect(page.locator('#cook-progress')).toContainText('Step 2');await page.getByRole('button',{name:'Previous',exact:true}).click();await expect(page.getByRole('button',{name:'Previous',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Close',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
- await page.getByRole('button',{name:'Save favourite'}).click();await expect(page.getByRole('button',{name:'Remove favourite'})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Save favorite'}).click();await expect(page.getByRole('button',{name:'Remove favorite'})).toHaveAttribute('aria-pressed','true');
  await page.getByLabel('Leave a comment').fill('Made this with extra lemon.');await page.getByRole('button',{name:'Post comment'}).click();await expect(page.locator('.comment')).toContainText('Made this with extra lemon.');
  await page.getByRole('button',{name:'Add to groceries'}).click();await expect(page.locator('.grocery-list')).toContainText('500 g pasta');await noOverflow(page);
  await page.getByLabel('Add an item').fill('Fresh bread');await page.getByRole('button',{name:'Add',exact:true}).click();await expect(page.locator('.grocery-list')).toContainText('Fresh bread');
@@ -27,7 +27,7 @@ test('profile preferences and recipe editing persist without crowded controls',a
  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await noOverflow(page);
  await page.getByLabel('Recipe name',{exact:true}).fill('Mobile test cookies');await page.locator('[data-part=ingredient]').fill('flour');await page.locator('[data-part=amount]').fill('120');await page.locator('[data-part=unit]').selectOption('g');await page.getByLabel('Instructions · one step per line').fill('Mix the ingredients.\nBake at 180°C.');
  const choices=page.locator('.category-picker');
- await expect(choices.locator('label')).toHaveText(['Breakfast','Lunch','Dinner','Appetisers','Sides','Desserts','Drinks']);
+ await expect(choices.locator('label')).toHaveText(['Breakfast','Lunch','Dinner','Appetizers','Sides','Desserts','Drinks']);
  await page.getByRole('button',{name:'Save recipe',exact:true}).click();
  await expect(page.locator('#notice')).toContainText('Choose at least one category');
  await expect(choices.getByLabel('Breakfast')).toBeFocused();

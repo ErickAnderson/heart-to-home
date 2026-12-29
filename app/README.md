@@ -20,7 +20,7 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 
 - Phone-first cookbook navigation, desktop layout, recipe photography and existing plum/butter identity.
 - **Cookbooks** lists owned and shared cookbooks alphabetically. Create a private cookbook or join one with an invitation link or code. Search by title, ingredient or tag across published recipes in all accessible cookbooks. Clear filters to return to the cards.
-- Open a cookbook to browse ten recipes at a time. Choose a category and sort by recently added or name. **More** opens favourites, cookbook settings, PDF export, private drafts and offline copies. Pick one or more categories when saving recipes or private drafts. Older uncategorised recipes can still be read.
+- Open a cookbook to browse ten recipes at a time. Choose a category and sort by recently added or name. **More** opens favorites, cookbook settings, PDF export, private drafts and offline copies. Pick one or more categories when saving recipes or private drafts. URL imports without a matching category can wait until review. Older uncategorized recipes can still be read.
 - **Your profile → Admin** lets app admins append categories for all cookbooks. Cookbook ownership alone grants no app-wide permissions.
 - Optional comma-separated tags appear on recipe pages and in search. The editor accepts up to ten distinct tags of 30 characters each. Matching ignores case and extra spaces and reuses spellings from recipes visible to the writer in that cookbook.
 - Private drafts saved to the signed-in uploader’s account, with My drafts and an explicit Publish action. No browser-only draft substitute is used.
@@ -36,7 +36,7 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 
 ## Shared-account mode — tested locally
 
-A Supabase adapter and SQL migration implement email/password registration, confirmation, login, password reset, Google OAuth, profile persistence, private cookbook membership, editor/viewer roles, expiring/revocable invitations, private image uploads, comments, shared groceries and favourites. Shared lists/comments refresh about every 15 seconds while idle. Recipe edits use a revision check to reject stale saves.
+A Supabase adapter and SQL migration implement email/password registration, confirmation, login, password reset, Google OAuth, profile persistence, private cookbook membership, editor/viewer roles, expiring/revocable invitations, private image uploads, comments, shared groceries and favorites. Shared lists/comments refresh about every 15 seconds while idle. Recipe edits use a revision check to reject stale saves.
 
 Cookbook keepers can create/revoke anonymous recipe links. Shared views expose recipe text and contributor name, excluding profile location, scans, photos, comments and member information. Public links cannot retract printouts or copies already made.
 
@@ -67,7 +67,7 @@ Before release: validate migrations and cross-family database/storage isolation;
 
 ## Remaining planned work
 
-- Broader website support and better handwriting recognition. Supported structured recipe websites, pasted recipe text, PDF text/scanned pages and image OCR are implemented with mandatory review. The URL fetcher uses a publisher allowlist, not an arbitrary URL proxy.
+- Better handwriting recognition. Public recipe websites, pasted recipe text, PDF text/scanned pages and image OCR are implemented with mandatory review. The URL fetcher uses a publisher allowlist, not an arbitrary URL proxy.
 - Recovery/undo for deletions and direct quantity editing in groceries.
 - Owner transfer, custom cookbook covers, account deletion with contribution/ownership handling.
 - Custom print layouts and bulk original-file export.
@@ -138,7 +138,9 @@ Ingredients are structured rows: ingredient, amount (including fractions), unit 
 
 - Only the recipe author can edit, including by direct editor URL; the cookbook keeper/admin can delete published member recipes but cannot edit them. Database RLS enforces these rules.
 - URL, PDF, PNG and JPG/JPEG imports create private database drafts. Only the uploader sees and edits them. **My drafts** survives sign-out/reload, and **Publish** makes the corrected recipe visible in the family cookbook. Incomplete/failed extraction stays reviewable or offers manual entry.
-- The signed-in URL import function supports Oh She Glows, Allrecipes, BBC Good Food, Sally’s Baking Addiction, Budget Bytes, RecipeTin Eats, Minimalist Baker, Serious Eats and Food Network when they expose structured recipe data. Redirects stay inside this publisher list; other sites offer pasted text/manual entry. This is not a universal website importer.
+- The authenticated Supabase function reads public recipe URLs. It checks robots.txt for each destination, validates public network addresses, and rejects detected login and paywall gates. It reads Schema.org Recipe JSON-LD and microdata first, then fills gaps using visible recipe cards and labeled sections. It never downloads the source photos. Pages that need JavaScript or block the importer can be entered by hand or pasted with the original link retained.
+- URL imports open immediately as uploader-only drafts. Missing values are highlighted. Review the yield, categories and ingredient quantities before publishing. Source links include the website and the original author when available.
+- The default interface language and date formatting use US English. The measurement and temperature preferences remain independent.
 - PDF text is extracted on the device, with OCR for scanned pages. Image OCR also runs on the device. Initial OCR downloads its engine/language files; readable English printed recipes work best. PDFs are limited to 10 pages and uploads to 10 MB. Every result must be reviewed.
 - Family cookbooks remain private. Logged-out viewing works only for active shared links to published recipes. Drafts cannot be shared publicly.
 
@@ -175,6 +177,8 @@ Create an account on the website, create a cookbook, then use **Our people → C
 1. Keep this checkout linked to the intended Supabase project.
 2. Put that project's URL and public publishable key into an ignored `app/.env.hosted`, using the variable names in `.env.example`. Keep confirmation emails disabled for this no-email test.
 3. From `app/`, run `npm run test:e2e:hosted`.
+
+Set `E2E_IMPORT_SITES=1` to also exercise seven real recipe URLs through the hosted review screen.
 
 This test starts a temporary app server on port 5176 and uses the actual hosted API. It requires the `.env.hosted` URL to match the linked project. It creates disposable test users, a cookbook and photos, checks email/password login, profile persistence, copied invitations, recipes, comments, groceries, private drafts, author/admin permissions, private storage and authenticated URL imports, then removes only its own test records/files. Cleanup uses the authenticated CLI, and the browser uses only the public key. The command is intentionally separate from normal CI and local-review tests.
 

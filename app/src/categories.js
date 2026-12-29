@@ -2,7 +2,7 @@ import {escapeHTML as e} from './domain.js';
 import {icon} from './icons.js';
 import {featureDialog} from './feature-dialog.js';
 
-export const initialCategories=['Breakfast','Lunch','Dinner','Appetisers','Sides','Desserts','Drinks'];
+export const initialCategories=['Breakfast','Lunch','Dinner','Appetizers','Sides','Desserts','Drinks'];
 const clean=s=>s.trim().replace(/\s+/gu,' ');
 const key=s=>clean(s).toLowerCase();
 
@@ -23,9 +23,9 @@ export function normalizeTags(values,existing=[]){
 // Only old exports and local records used tags for both purposes.
 export function splitLegacyLabels(recipe){
  if(Array.isArray(recipe.categories))return recipe;
- const tags=recipe.tags||[],ids=tags.map(key);
+ const tags=recipe.tags||[],legacyKey=t=>key(t)==='appetisers'?'appetizers':key(t),ids=tags.map(legacyKey);
  return {...recipe,categories:initialCategories.filter(name=>ids.includes(key(name))),
-  tags:tags.filter(label=>!initialCategories.some(name=>key(name)===key(label)))};
+  tags:tags.filter(label=>!initialCategories.some(name=>key(name)===legacyKey(label)))};
 }
 
 export function categoryChoices(names,selected=[]){
@@ -61,5 +61,5 @@ export function chooseCategories(names,description){
 
 export function recipeLabels(recipe){
  const list=(label,values)=>values?.length?`<div class="recipe-labels"><strong>${label}</strong>${values.map(v=>`<span>${e(v)}</span>`).join('')}</div>`:'';
- return list('Categories',recipe.categories)+list('Tags',recipe.tags);
+ return list('Categories',recipe.categories?.map(c=>c==='Appetisers'?'Appetizers':c))+list('Tags',recipe.tags);
 }
