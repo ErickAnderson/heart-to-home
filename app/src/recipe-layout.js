@@ -24,6 +24,9 @@ export function textFromLayout(tokens,pageWidth){
  if(nutrition){tokens=tokens.filter(t=>t.x<nutrition.x-8);rows=rowsFrom(tokens);}
  const sections=rows.flatMap(r=>r.segments);
  const ingredient=sections.find(s=>ingredientHeading.test(s.text)),method=sections.find(s=>methodHeading.test(s.text));
+ // Without headings there is no reliable font-size boundary between title
+ // and method. Let the parser decide using the original reading order.
+ if(!ingredient)return rows.map(row=>row.text).join('\n');
  const candidates=sections.filter(s=>(!ingredient||s.y<ingredient.y)&&/[a-z]{3}/i.test(s.text)&&s.text.length<150&&(s.confidence??100)>=65&&!/^(?:yield|cost|serv|makes|prep|cook|ingredients|directions|nutrition|united states|food and nutrition|cacfp|usda|\d)/i.test(s.text));
  const title=candidates.sort((a,b)=>b.height-a.height||a.y-b.y)[0];
  const withoutTitle=items=>rowsFrom(items).map(r=>r.text).filter(t=>t.trim()!==title?.text.trim()).join('\n');

@@ -29,8 +29,9 @@ test('profile preferences and recipe editing persist without crowded controls',a
  const choices=page.locator('.category-picker');
  await expect(choices.locator('label')).toHaveText(['Breakfast','Lunch','Dinner','Appetizers','Sides','Desserts','Drinks']);
  await page.getByRole('button',{name:'Save recipe',exact:true}).click();
- await expect(page.locator('#notice')).toContainText('Choose at least one category');
+ await expect(page.locator('#problem')).toContainText('Choose at least one category');
  await expect(choices.getByLabel('Breakfast')).toBeFocused();
+ await page.getByRole('button',{name:'Dismiss message'}).click();
  await choices.getByLabel('Dinner').check();
  await page.getByLabel('Tags (optional)').fill('freaky, healthy, naughty,  HEALTHY');
  await reachable(page,page.getByRole('button',{name:'Save recipe',exact:true}));await page.getByRole('button',{name:'Save recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Mobile test cookies');await expect(page.locator('#ingredient-list')).toContainText('120 g flour');await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1 cup flour');await expect(page.locator('#method')).toContainText('356 °F');

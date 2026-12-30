@@ -67,8 +67,34 @@ export async function importURL(url){
 export async function saveDraft(recipe,id,revision){requireAccount();const me=await user();if(!me)throw Error('Sign in to save your private draft.');return put('recipes',{...recipe,status:'draft',...(id?{id}:{author_id:me.id})},!!id,revision);}
 
 export async function addGroceries(book,items,combine=false){const incoming=items.map(input=>{const ingredient=groceryIngredient(input);return {ingredient,aisle:aisleFor(ingredient.ingredient)};});if(client){const {error}=await client.rpc('merge_grocery_items',{book,items:incoming,combine_existing:combine});if(error)throw error;return;}await local();const existing=state.groceries.filter(r=>r.cookbook_id===book),others=state.groceries.filter(r=>r.cookbook_id!==book);let merged=combine?mergeGroceries(existing.filter(r=>r.checked),existing.filter(r=>!r.checked).map(r=>({...r,ingredient:groceryIngredient(r.ingredient||r.text)}))):mergeGroceries(existing,incoming);state.groceries=[...others,...merged.map(r=>({id:uuid(),created_at:new Date().toISOString(),cookbook_id:book,author_id:state.profiles[0].id,text:r.ingredient?.ingredient||r.text,...r}))];await persist();}
-export async function attachFile(recipe,file){if(!['application/pdf','image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>10*1024*1024)throw Error('Choose a PDF, PNG, JPG or WebP file up to 10 MB.');const id=uuid(),path=recipe.id+'/'+id+'/original.'+({ 'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type]);let original_path=path;if(client){const {error}=await client.storage.from('attachments').upload(path,file);if(error)throw error;}else original_path=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});try{return await put('recipe_attachments',{id,recipe_id:recipe.id,author_id:(await user()).id,name:file.name.slice(0,240),mime:file.type,original_path});}catch(error){if(client)await client.storage.from('attachments').remove([path]);throw error;}}
+export async function attachFile(recipe,file,private_source=false){if(!['application/pdf','image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>10*1024*1024)throw Error('Choose a PDF, PNG, JPG or WebP file up to 10 MB.');const id=uuid(),path=recipe.id+'/'+id+'/original.'+({ 'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type]);let original_path=path;if(client){const {error}=await client.storage.from('attachments').upload(path,file);if(error)throw error;}else original_path=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});try{return await put('recipe_attachments',{id,recipe_id:recipe.id,author_id:(await user()).id,name:file.name.slice(0,240),mime:file.type,original_path,private_source});}catch(error){if(client)await client.storage.from('attachments').remove([path]);throw error;}}
 export async function attachmentBlob(row,edited=false){const path=edited&&row.edited_path?row.edited_path:row.original_path;if(client){const {data,error}=await client.storage.from('attachments').download(path);if(error)throw error;return data;}return (await fetch(path)).blob();}
 export async function saveAttachmentEdit(row,blob,page){const path=row.recipe_id+'/'+row.id+'/'+uuid()+'.jpg';let edited_path=path;if(client){const {error}=await client.storage.from('attachments').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;}else edited_path=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});try{const saved=await put('recipe_attachments',{id:row.id,edited_path,page_number:page||null},true);if(client&&row.edited_path)await client.storage.from('attachments').remove([row.edited_path]);return saved;}catch(error){if(client)await client.storage.from('attachments').remove([path]);throw error;}}
 export async function deleteAttachment(row){if(client){const {error}=await client.storage.from('attachments').remove([row.original_path,row.edited_path].filter(Boolean));if(error)throw error;}await remove('recipe_attachments',{id:row.id});}
 export async function clearRecipeAttachments(id){for(const row of await select('recipe_attachments',{recipe_id:id}))await deleteAttachment(row);}
+
+export async function credits(book){
+ if(!client)return state.profiles;
+ const {data,error}=await client.rpc('cookbook_credits',{book});
+ if(error)throw error;
+ return data;
+}
+export async function deleteCount(book){
+ if(!client)return (await select('recipes',{cookbook_id:book})).length;
+ const {data,error}=await client.rpc('cookbook_delete_count',{book});
+ if(error)throw error;
+ return data;
+}
+export async function setRole(book,user,role){
+ if(client){
+  const {error}=await client.from('members').update({role}).eq('cookbook_id',book).eq('user_id',user).select().single();
+  if(error)throw error;
+ }else{
+  const row=state.members.find(m=>m.cookbook_id===book&&m.user_id===user);
+  row.role=role;await persist();
+ }
+}
+
+export async function removeCover(book,path){
+ if(client&&path?.startsWith(book+'/covers/'))await client.storage.from('recipes').remove([path]);
+}

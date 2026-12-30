@@ -23,7 +23,10 @@ export function normalizeTags(values,existing=[]){
 // Only old exports and local records used tags for both purposes.
 export function splitLegacyLabels(recipe){
  if(Array.isArray(recipe.categories))return recipe;
- const tags=recipe.tags||[],legacyKey=t=>key(t)==='appetisers'?'appetizers':key(t),ids=tags.map(legacyKey);
+ const aliases=new Map(Object.entries({brekkie:'breakfast',brunch:'breakfast',dinners:'dinner',mains:'dinner',
+  starters:'appetizers',entrees:'appetizers',appetisers:'appetizers',snacks:'appetizers',side:'sides','side dish':'sides',
+  dessert:'desserts',sweets:'desserts',baking:'desserts',drink:'drinks',beverages:'drinks',smoothies:'drinks'}));
+ const tags=recipe.tags||[],legacyKey=t=>aliases.get(key(t))||key(t),ids=tags.map(legacyKey);
  return {...recipe,categories:initialCategories.filter(name=>ids.includes(key(name))),
   tags:tags.filter(label=>!initialCategories.some(name=>key(name)===legacyKey(label)))};
 }
@@ -62,4 +65,34 @@ export function chooseCategories(names,description){
 export function recipeLabels(recipe){
  const list=(label,values)=>values?.length?`<div class="recipe-labels"><strong>${label}</strong>${values.map(v=>`<span>${e(v)}</span>`).join('')}</div>`:'';
  return list('Categories',recipe.categories?.map(c=>c==='Appetisers'?'Appetizers':c))+list('Tags',recipe.tags);
+}
+
+export function suggestCategories(recipe,names){
+ const source=[recipe.title,...(recipe.tags||[])].join(' ');
+ const clues={Desserts:/\b(cookies?|cakes?|desserts?|brownies|pudding|ice cream|biscuits?)\b/i,
+  Breakfast:/\b(breakfast|pancakes?|oatmeal|granola)\b/i,Drinks:/\b(drinks?|smoothies?|lemonade|cocktails?)\b/i,
+  Appetizers:/\b(appeti[sz]ers?|starters?)\b/i,Sides:/\bside dish\b/i};
+ return names.filter(name=>clues[name]?.test(source)||source.toLowerCase().split(/\s+/).includes(name.toLowerCase()));
+}
+export function suggestTags(input,recipes){
+ const known=new Map();
+ for(const r of recipes)for(const tag of r.tags||[])known.set(key(tag),tag);
+ const list=document.createElement('div');
+ list.className='tag-suggestions';
+ input.closest('label').after(list);
+ input.addEventListener('input',()=>{
+  list.replaceChildren();
+  const tags=input.value.split(','),query=key(tags.pop());
+  if(!query||tags.length>=10)return;
+  const selected=tags.map(key);
+  for(const [id,tag] of known){
+   if(!id.includes(query)||selected.includes(id))continue;
+   const button=document.createElement('button');
+   button.type='button';button.className='btn btn-outline';
+   button.innerHTML=icon('plus')+e(tag);
+   button.onclick=()=>{input.value=[...tags.map(clean),tag,''].join(', ');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();};
+   list.append(button);
+   if(list.children.length>=6)break;
+  }
+ });
 }

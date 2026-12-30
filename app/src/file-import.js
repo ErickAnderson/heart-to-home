@@ -1,15 +1,50 @@
 import {recipeFromText} from './import-parser.js';
 import {pdfTextLayout,ocrTextLayout} from './recipe-layout.js';
-export function validateImportFile(file){const ext=file.name.split('.').pop().toLowerCase();const types={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg'};if(!types[ext]||(file.type&&file.type!==types[ext]))throw Error('Choose a PDF, PNG or JPG/JPEG recipe file.');if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');return ext;}
+export const unreadable='We couldn’t read enough of this recipe. Try a clearer photo, crop the page or enter the recipe manually.';
+export async function preparePhoto(file){
+ const ext=validateImportFile(file);
+ if(ext==='pdf')return file;
+ let image;
+ try{image=await createImageBitmap(file);}
+ catch{throw Error(/^hei/.test(ext)?'Save this photo as a JPG, then try again.':unreadable);}
+ try{
+  if(!/^hei/.test(ext))return file;
+  const canvas=photoCanvas(image);
+  const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
+  if(!jpg||jpg.size>10*1024*1024)throw Error('Save this photo as a JPG under 10 MB, then try again.');
+  return new File([jpg],'recipe.jpg',{type:jpg.type});
+ }finally{image.close();}
+}
+function photoCanvas(image,contrast=false){
+ const canvas=document.createElement('canvas');
+ const factor=Math.min(1,Math.sqrt(16000000/(image.width*image.height)));
+ canvas.width=Math.round(image.width*factor);canvas.height=Math.round(image.height*factor);
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+ if(contrast)ctx.filter='grayscale(1) contrast(135%)';
+ ctx.drawImage(image,0,0,canvas.width,canvas.height);
+ return canvas;
+}
+export function validateImportFile(file){const ext=file.name.split('.').pop().toLowerCase();const types={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic',heif:'image/heif'};if(!types[ext]||(file.type&&file.type!==types[ext]))throw Error('Choose a PDF, PNG, JPG or WebP recipe file.');if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');return ext;}
 export async function extractFile(file,onProgress=()=>{}){
  const ext=validateImportFile(file);let worker,text='',usedOCR=false;
  const ocr=async(image,width,height)=>{
-  if(!worker){const {createWorker}=await import('tesseract.js');worker=await createWorker('eng',1,{logger:m=>onProgress(m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''))});}
+  if(!worker){const {createWorker}=await import('tesseract.js');worker=await createWorker('eng',1,{logger:()=>onProgress('Reading your recipe…')});}
   await worker.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'1'});
   usedOCR=true;const {data}=await worker.recognize(image,{},{text:true,blocks:true});
   let formatted=ocrTextLayout(data,width);
   const words=(data.blocks||[]).flatMap(b=>b.paragraphs||[]).flatMap(p=>p.lines||[]).flatMap(l=>l.words||[]);
   const ingredients=words.find(w=>/^ingredients?:?$/i.test(w.text)),directions=words.find(w=>/^(?:directions?|instructions?|method):?$/i.test(w.text));
+  // The engine has already grouped words along sloping baselines. Rebuilding
+  // rows from y coordinates on a headingless card splits mixed fractions.
+  if(!ingredients||!/^ingredients?[ \t]*:?[ \t]*(?:(?:directions?|instructions?|method):?)?[ \t]*$/im.test(data.text)){
+   formatted=data.text;
+   if(/\b\d{2,3}%/.test(formatted)&&/oven|bake|preheat/i.test(formatted)){
+    await worker.setParameters({tessedit_pageseg_mode:'6'});
+    const alternate=(await worker.recognize(image)).data.text;
+    formatted=formatted.replace(/\b(\d{2,3})%/g,(original,n)=>alternate.includes(n+'°')?n+'°':original);
+   }
+  }
   if(ingredients&&directions&&directions.bbox.x0>ingredients.bbox.x0+width*.25&&Math.abs(directions.bbox.y0-ingredients.bbox.y0)<Math.max(ingredients.bbox.y1-ingredients.bbox.y0,30)*2){
    // Read independent columns separately so steps cannot drift into ingredient rows.
    const top=Math.max(0,Math.min(ingredients.bbox.y0,directions.bbox.y0)-8),left=Math.max(0,ingredients.bbox.x0-6),split=directions.bbox.x0-16;
@@ -22,7 +57,18 @@ export async function extractFile(file,onProgress=()=>{}){
    const header=formatted.split(/^Ingredients\s*:?$/mi)[0];
    formatted=[header,'Ingredients',first.data.text.replace(/^\s*ingredients?\s*:?/i,''),'Directions',second.data.text.replace(/^\s*(?:directions?|instructions?|method)\s*:?/i,'')].join('\n');
   }
-  return formatted;
+  // Some fonts produce one word for "1 1/2". Split only when the actual
+  // digit boxes show a word-sized gap, never from the numeric value alone.
+  const runs=words.filter(w=>/^\d{2,}\/\d+$/.test(w.text));
+  return formatted.replace(/^(\d{2,}\/\d+)(?=\s)/gm,value=>{
+   const index=runs.findIndex(w=>w.text===value);
+   if(index===-1)return value;
+   const symbols=runs.splice(index,1)[0].symbols||[];
+   const split=value.indexOf('/')-1;
+   const left=symbols[split-1]?.bbox,right=symbols[split]?.bbox;
+   return left&&right&&right.x0-left.x1>(right.y1-right.y0)*.42?
+    value.slice(0,split)+' '+value.slice(split):value;
+  });
  };
  try{
   if(ext==='pdf'){
@@ -37,8 +83,25 @@ export async function extractFile(file,onProgress=()=>{}){
     }
    }finally{await task.destroy();}
   }else{
-   onProgress('Reading recipe image…');let image;try{image=await createImageBitmap(file);}catch{throw Error('This image could not be read. Choose a readable PNG or JPG recipe image.');}const width=image.width,height=image.height;image.close();text=await ocr(file,width,height);
+   onProgress('Reading your recipe…');
+   const image=await createImageBitmap(file);
+   try{
+    const {width,height}=image;
+    const initial=width*height>16000000?photoCanvas(image):file;
+    text=await ocr(initial,initial.width||width,initial.height||height);
+    const score=r=>Math.min(5,r.ingredients.filter(i=>i.amount).length)+Math.min(3,r.steps.length);
+    const first=score(recipeFromText(text));
+    if(first<3){
+     const enhanced=photoCanvas(image,true);
+     const second=await ocr(enhanced,enhanced.width,enhanced.height);
+     if(score(recipeFromText(second))>first)text=second;
+    }
+   }finally{image.close();}
   }
-  if(!text.trim())throw Error('No readable text found. Try a clearer file or enter the recipe by hand.');const recipe=recipeFromText(text,{preferMetricEquivalents:usedOCR});if(usedOCR)recipe.import_text='[Image review required]\n'+recipe.import_text;return recipe;
+  const recipe=recipeFromText(text,{preferMetricEquivalents:usedOCR});
+  const useful=recipe.ingredients.some(row=>/\p{L}{2}/u.test(row.ingredient))||recipe.steps.some(step=>/\p{L}{3}/u.test(step));
+  if(!useful)throw Object.assign(Error(unreadable),{extracted:text});
+  recipe.import_text=(usedOCR?'[Image review required]\n':'[File review required]\n')+recipe.import_text;
+  return recipe;
  }finally{if(worker)await worker.terminate();}
 }

@@ -19,13 +19,13 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 ## Included now
 
 - Phone-first cookbook navigation, desktop layout, recipe photography and existing plum/butter identity.
-- **Cookbooks** lists owned and shared cookbooks alphabetically. Create a private cookbook or join one with an invitation link or code. Search by title, ingredient or tag across published recipes in all accessible cookbooks. Clear filters to return to the cards.
-- Open a cookbook to browse ten recipes at a time. Choose a category and sort by recently added or name. **More** opens favorites, cookbook settings, PDF export, private drafts and offline copies. Pick one or more categories when saving recipes or private drafts. URL imports without a matching category can wait until review. Older uncategorized recipes can still be read.
-- **Your profile → Admin** lets app admins append categories for all cookbooks. Cookbook ownership alone grants no app-wide permissions.
+- **Cookbooks** shows owned cookbooks first, then shared ones, each alphabetically. Create a private cookbook or join one with an invitation link or code. Search by title, ingredient, category, tag, contributor or cookbook across published recipes in all accessible cookbooks. Clear filters to return to the cards.
+- Open a cookbook to browse ten recipes at a time. Choose a category and sort by Newest or A to Z. Bookmark the page to keep its filters. Owners can open **Settings** to change the name, description, cover and membership. **More** opens favorites, PDF export, private drafts and offline copies. Pick one or more categories when saving recipes or private drafts. URL and file imports without a matching category can wait until review. Older uncategorized recipes can still be read.
+- **Your profile → Admin** lets app admins append categories and view or delete published recipes across cookbooks. This gives no access to other people’s drafts, originals or family membership lists. Cookbook ownership alone grants no app-wide permissions.
 - Optional comma-separated tags appear on recipe pages and in search. The editor accepts up to ten distinct tags of 30 characters each. Matching ignores case and extra spaces and reuses spellings from recipes visible to the writer in that cookbook.
 - Private drafts saved to the signed-in uploader’s account, with My drafts and an explicit Publish action. No browser-only draft substitute is used.
 - Profile name, photo, city/town and country; location is displayed as `Erick — Indaiatuba 🇧🇷` beside contributions.
-- Personal ingredient preferences: **Grams & mL** / **Cups & spoons**, separate **°C / °F** oven setting. No country-based defaults. Approximate 240 mL cups, 15 mL tablespoons and 5 mL teaspoons; known ingredient densities only. Unknown weights remain weights.
+- Personal ingredient preferences: **Grams & mL** / **Cups & spoons**, separate **°C / °F** oven setting. No country-based defaults. Approximate 250 mL cups, 15 mL tablespoons and 5 mL teaspoons; known ingredient densities only. Unknown weights remain weights.
 - Serving/yield scaling, including cookies/pieces, ranges and unquantified ingredients. Original quantities remain unchanged; cooking times aren't scaled.
 - Step-by-step cooking, ingredient reference, large controls, keyboard-accessible native dialog and screen wake request where supported.
 - Recipe comments with profile photo/initial, contributor name/location, date/time and removal of your own comments.
@@ -36,9 +36,9 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 
 ## Shared-account mode — tested locally
 
-A Supabase adapter and SQL migration implement email/password registration, confirmation, login, password reset, Google OAuth, profile persistence, private cookbook membership, editor/viewer roles, expiring/revocable invitations, private image uploads, comments, shared groceries and favorites. Shared lists/comments refresh about every 15 seconds while idle. Recipe edits use a revision check to reject stale saves.
+A Supabase adapter and SQL migration implement email/password registration, confirmation, login, password reset, Google OAuth, profile persistence, private cookbook membership, editor/viewer roles, revocable invitations (new links stay active until revoked), private image uploads, comments, shared groceries and favorites. Shared lists/comments refresh about every 15 seconds while idle. Recipe edits use a revision check to reject stale saves.
 
-Cookbook keepers can create/revoke anonymous recipe links. Shared views expose recipe text and contributor name, excluding profile location, scans, photos, comments and member information. Public links cannot retract printouts or copies already made.
+Cookbook Owners can create/revoke anonymous recipe links. Shared views expose recipe text and contributor name, excluding profile location, scans, photos, comments and member information. Public links cannot retract printouts or copies already made.
 
 Email/password accounts, recipe ownership rules, private drafts, publication, URL/PDF/image imports and shared-link reads have now been tested against the dedicated local Supabase stack. The hosted Supabase project is connected for email/password testing without confirmation emails. Google OAuth and email delivery remain unconfigured. Local-review mode remains a separate single-browser experience, with account-dependent editing/import/draft operations gated until real sign-in is connected.
 
@@ -67,7 +67,7 @@ Before release: validate migrations and cross-family database/storage isolation;
 
 ## Remaining planned work
 
-- Better handwriting recognition. Public recipe websites, pasted recipe text, PDF text/scanned pages and image OCR are implemented with mandatory review. The URL fetcher uses a publisher allowlist, not an arbitrary URL proxy.
+- Better handwriting recognition. Public recipe websites, pasted recipe text, PDF text/scanned pages and image OCR are implemented with mandatory review. The URL fetcher checks public destinations and site access rules.
 - Recovery/undo for deletions and direct quantity editing in groceries.
 - Owner transfer, custom cookbook covers, account deletion with contribution/ownership handling.
 - Custom print layouts and bulk original-file export.
@@ -130,14 +130,14 @@ Mobile UX refinements expose direct print/copy icon actions, place cooking first
 
 ## Tara’s review changes — 10 December 2026
 
-Recipe cards now have a **Metric / Home** display toggle. Each opens in its saved original measurement mode, independent of the profile’s grocery preference. The source recipe stays unchanged. Metric quantities use sensible rounded numbers; Home uses kitchen fractions. Known ingredient densities distinguish flour, butter, sugar and other supported ingredients; unknown weight-to-volume equivalents retain the original unit. A cup is 240 mL, tablespoon 15 mL and teaspoon 5 mL. Oven preference remains separate.
+Recipe cards now have a **Metric / Home** display toggle. Each opens in its saved original measurement mode, independent of the profile’s grocery preference. The source recipe stays unchanged. Metric quantities use sensible rounded numbers; Home uses kitchen fractions. Known ingredient densities distinguish flour, butter, sugar and other supported ingredients; unknown weight-to-volume equivalents retain the original unit. A cup is 250 mL, tablespoon 15 mL and teaspoon 5 mL. Oven preference remains separate.
 
 Ingredients are structured rows: ingredient, amount (including fractions), unit and preparation notes. Existing free-text rows still load, and are converted into rows in the editor without overwriting source records just by viewing them.
 
 **Authenticated features use real accounts, not the local-review identity:**
 
-- Only the recipe author can edit, including by direct editor URL; the cookbook keeper/admin can delete published member recipes but cannot edit them. Database RLS enforces these rules.
-- URL, PDF, PNG and JPG/JPEG imports create private database drafts. Only the uploader sees and edits them. **My drafts** survives sign-out/reload, and **Publish** makes the corrected recipe visible in the family cookbook. Incomplete/failed extraction stays reviewable or offers manual entry.
+- Only an author with Owner or Contributor access can edit a recipe. Owners can delete published member recipes. Viewers cannot change recipes. Database policies enforce these rules. A separate admin function limits cross-cookbook moderation to published recipes.
+- URL, PDF, PNG, WebP and JPG/JPEG imports create private database drafts. Only the uploader sees and edits them. **My drafts** survives sign-out/reload, and **Publish** makes the corrected recipe visible in the family cookbook. Incomplete/failed extraction stays reviewable or offers manual entry.
 - The authenticated Supabase function reads public recipe URLs. It checks robots.txt for each destination, validates public network addresses, and rejects detected login and paywall gates. It reads Schema.org Recipe JSON-LD and microdata first, then fills gaps using visible recipe cards and labeled sections. It never downloads the source photos. Pages that need JavaScript or block the importer can be entered by hand or pasted with the original link retained.
 - URL imports open immediately as uploader-only drafts. Missing values are highlighted. Review the yield, categories and ingredient quantities before publishing. Source links include the website and the original author when available.
 - The default interface language and date formatting use US English. The measurement and temperature preferences remain independent.
@@ -188,7 +188,7 @@ Before enabling Google or recovery in the UI, configure the matching provider/em
 
 Apply migration `202612290001_recipe_categories.sql` before deploying this client. It moves matching legacy tags into the seven initial categories and preserves the other tags. Review the live mapping before applying. The database enforces list membership on every new or edited recipe. New categories reach open editors via Supabase Realtime.
 
-For the first app admin, a trusted database operator inserts the approved Auth user UUID into `public.app_admins(user_id)`. This grants category creation only. The client has no permission to assign app admins or modify existing categories.
+For the first app admin, a trusted database operator inserts the approved Auth user UUID into `public.app_admins(user_id)`. Grant this role only to approved administrators. It allows category creation and viewing and deleting published recipes across all cookbooks. The client has no permission to assign app admins or modify existing categories.
 
 ## Pilot sample recipes
 
@@ -201,7 +201,7 @@ Recipe-import regression coverage, real online fixture sources and local test co
 
 ## Keepsakes, sections, shopping and travel copies
 
-- **Originals:** open a saved recipe or its editor and choose **Add attachment**. PDF/PNG/JPG/WebP files up to 10 MB live in a private bucket, independently of the cover photo. File imports automatically retain the source beside the private draft. **Crop & rotate** creates a separate JPEG; PDFs allow page selection. The original remains downloadable and immutable. Family members can read published attachments; only the recipe author can add/crop. The author or cookbook admin can remove published originals. Public shared links never expose them.
+- **Originals:** open a saved recipe or its editor and choose **Add attachment**. PDF/PNG/JPG/WebP files up to 10 MB live in a private bucket, independently of the cover photo. File imports automatically retain the source beside the private draft. **Crop & rotate** creates a separate JPEG; PDFs allow page selection. The original remains downloadable and immutable. Automatically saved import originals stay private after publication. Family members can read manually shared attachments on published recipes. Only the recipe author with editing access can add or crop them. The author or cookbook Owner can remove published originals. Public shared links never expose them.
 - **Ingredients and method:** **Add section** creates named ingredient groups. Each group has its own add control; removing a heading keeps the ingredients. **Arrange steps** supports touch/mouse drag handles and keyboard-friendly up/down buttons. Apply the order, then save the recipe.
 - **Shopping:** additions merge matching names and preparation notes. Weight and volume each normalize internally (kg/g; L/mL/cups/spoons); weights never silently merge with volumes. Uncertain ranges remain separate, purchased rows are excluded, and **Combine duplicates** handles older lists. Aisle choices persist. Database transactions serialize concurrent family additions.
 - **Offline:** choose **Save offline** on a published recipe, then **Saved offline** in the cookbook. Copies include cover images and original/edited attachments. They are scoped to the signed-in account; sign-out clears device copies. Online access checks prune copies of inaccessible/deleted recipes. An already-downloaded copy cannot be remotely revoked while its device stays disconnected. Offline views support servings, measurements, cooking and export; comments and changes need a connection. Browser storage quotas/site-data clearing can remove copies; original account data remains in Supabase.

@@ -33,3 +33,11 @@ Three cases each cover unsupported extensions, files over 10 MB, corrupt files, 
 Use `--output=../_internal_notes/import-e2e/final` to retain screenshots, traces, extracted drafts and review edits privately. `scenarios.jsonl` records each scenario's outcome. Test cookbooks and their contents are deleted in cleanup; only the test-created account UUIDs are removed from the local Auth database.
 
 For a focused diagnostic run, `IMPORT_CASE=usda` selects one document/source; `--grep 'three png'` selects a method. Final acceptance always runs without these filters and with retries disabled.
+
+## Printed recipe checks
+
+Run `npm run test:e2e:imports -- --grep 'printed cards|headingless'` against the local stack. The private photo check runs only when the original is available locally. Its test exercises upload, mobile and desktop comparison, retry cancellation, draft changes, publication and private attachment access. Keep local test traces private.
+
+The generated set includes 16 printed recipes and two non-recipes. The test compares case and whitespace normalized text independently of the field checks. A complete field match requires the title, ingredient name, numeric amount, unit, notes and instruction to match the supplied expectations. The nine public scans in the creation matrix also exercise corrections. Their pre-review output and correction lists are saved separately so a successful publication does not count as perfect recognition.
+
+The browser reads English print locally. It preserves line order for simple cards and uses word positions for columns and mixed fractions. A second reading checks ambiguous oven symbols. Poor contrast can trigger another local pass. The original can be checked even if the engine misreads a value. Handwriting and unusual layouts can still require manual correction. HEIC requires a browser that can open it, otherwise save as JPG first.

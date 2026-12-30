@@ -77,7 +77,8 @@ for(const method of ['manual','link','paste-text','paste-json','pdf','png','jpg'
      if(c.id==='christmas'){
       await file.setInputFiles({name:'broken.cookbook',mimeType:'application/octet-stream',buffer:Buffer.from('{')});
       await button.click();
-      await expect(page.locator('#notice')).toContainText('We couldn’t read this copy.');
+      await expect(page.locator('#problem')).toContainText('We couldn’t read this copy.');
+      await page.getByRole('button',{name:'Dismiss message'}).click();
       await expect(page.locator('body')).not.toContainText(/json/i);
      }
      if(c.id==='poutine'){
@@ -120,8 +121,8 @@ for(const group of ['unsupported','oversized','corrupt','unsafe-links','partial-
     await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.getByRole('heading',{name:'Review your recipe'})).toBeVisible();
     await page.getByLabel('Yield',{exact:true}).fill('1');const row=page.locator('.ingredient-editor-row').first();await row.locator('[data-part=ingredient]').fill('water');await row.locator('[data-part=amount]').fill('1');await row.locator('[data-part=unit]').selectOption('cup');await page.getByLabel('Instructions · one step per line').fill('Mix carefully.');await page.getByRole('button',{name:'Publish',exact:true}).click();await expect(page.locator('#ingredient-list')).toContainText('water');
    }else{
-    const ext=group==='unsupported'?['txt','gif','webp'][i]:['pdf','png','jpg'][i],mime={txt:'text/plain',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'}[ext];const buffer=group==='oversized'?Buffer.alloc(10*1024*1024+1,1):Buffer.from('This is not a readable recipe file');
-    await page.locator('#recipe-import-file').setInputFiles({name:'invalid.'+ext,mimeType:mime,buffer});await page.getByRole('button',{name:'Import from file',exact:true}).click();await expect(page.locator('#import-status')).toContainText(group==='unsupported'?'Choose a PDF':group==='oversized'?'smaller than 10 MB':/could not be read|Invalid PDF|No readable text/i);
+    const ext=group==='unsupported'?['txt','gif','bmp'][i]:['pdf','png','jpg'][i],mime={txt:'text/plain',gif:'image/gif',bmp:'image/bmp',pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'}[ext];const buffer=group==='oversized'?Buffer.alloc(10*1024*1024+1,1):Buffer.from('This is not a readable recipe file');
+    await page.locator('#recipe-import-file').setInputFiles({name:'invalid.'+ext,mimeType:mime,buffer});await page.getByRole('button',{name:'Import from file',exact:true}).click();await expect(page.locator('#import-status')).toContainText(group==='unsupported'?'Choose a PDF':group==='oversized'?'smaller than 10 MB':/couldn’t read enough/i);
    }
    if(group!=='partial-text')expect(await ok(author.from('recipes').select().eq('cookbook_id',book.id))).toHaveLength(0);
    fs.appendFileSync(report,JSON.stringify({method:group,case:String(i+1),status:'passed',expectedRejection:group!=='partial-text'})+'\n');
@@ -154,4 +155,67 @@ test('public recipe links from multiple publishers open attributable private dra
    console.log(row.source_name,row.ingredients.length,row.steps.length);
   }
  }finally{await ok(author.from('cookbooks').delete().eq('id',book.id));}
+});
+
+test('headingless family photo keeps the recipe private through correction and publication',async({page},info)=>{
+ const file=path.resolve('../_internal_notes/feedback-30/example recipe - sugar cookies.jpeg');
+ test.skip(!fs.existsSync(file),'Private regression photo is only available locally.');
+ const book=await ok(author.from('cookbooks').insert({name:'Photo review',owner_id:authorUser.id}).select().single());
+ const invite=await ok(author.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());
+ await ok(observer.rpc('accept_invite',{invite_token:invite.token}));
+ let original;
+ try{
+  await login(page,book);
+  await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+  await page.locator('#recipe-import-file').setInputFiles(file);
+  await expect(page.locator('.scan-preview')).toBeVisible();
+  await page.getByRole('button',{name:'Crop & rotate'}).click();
+  await expect(page.getByRole('button',{name:'Use this crop'})).toBeEnabled();
+  await page.getByRole('button',{name:'Close dialog'}).click();
+  await page.getByRole('button',{name:'Import from file'}).click();
+  await expect(page.locator('.review-original')).toBeVisible({timeout:45000});
+  const r=await ok(author.from('recipes').select().eq('cookbook_id',book.id).single());
+  expect([r.status,r.title,r.categories,r.servings,r.yield_unit,r.source_author,r.prep_minutes,r.minutes,r.cook_minutes])
+   .toEqual(['draft','Sugar Cookies',['Desserts'],36,'cookies','',null,null,null]);
+  expect(r.ingredients.map(i=>[i.ingredient,quantity(i.amount),i.unit,i.notes])).toEqual([
+   ['flour',1.5,'cup',''],['baking powder',1.5,'tsp',''],['salt',.25,'tsp',''],['vanilla',.5,'tsp',''],
+   ['butter',.5,'cup',''],['sugar',.5,'cup','white'],['egg yolk',1,'whole','beaten'],['milk',3,'tbsp','']
+  ]);
+  expect(r.steps.map(s=>s.split(' ')[0])).toEqual(['Stir','Cream','Add','Add','Chill','Roll','Cut','Bake','Ice']);
+  expect(r.steps[4]).toContain('overnight is good');
+  expect(r.steps[7]).toContain('375°) for 5-8 minutes');
+  expect(await ok(observer.from('recipes').select().eq('id',r.id))).toHaveLength(0);
+  original=await ok(author.from('recipe_attachments').select().eq('recipe_id',r.id).single());
+  expect(original.private_source).toBe(true);
+  await expect(page.locator('.review-guidance')).toContainText('°F or °C');
+  await expect(page.locator('.review-guidance')).toContainText('5-8 minutes');
+  await expect(page.locator('[name=minutes].needs-review,[name=prep_minutes].needs-review,[name=tags].needs-review')).toHaveCount(0);
+  for(const width of [320,375,390,768,1280]){
+   await page.setViewportSize({width,height:844});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   if(width===375){
+    await page.getByRole('button',{name:'View original'}).click();
+    await expect(page.locator('.original-view img')).toBeVisible();
+    await page.getByRole('button',{name:'Close dialog'}).click();
+   }
+  }
+  await page.reload();await expect(page.locator('.original-inline img')).toBeVisible();
+  const title=page.getByLabel('Recipe name',{exact:true});
+  await title.fill('Checked cookies');
+  page.once('dialog',d=>d.dismiss());
+  await page.getByRole('button',{name:'Read again'}).click();
+  await expect(title).toHaveValue('Checked cookies');
+  await page.getByRole('button',{name:'Save draft'}).click();
+  await expect(page.locator('#notice')).toContainText('Private draft saved');
+  await page.reload();await expect(title).toHaveValue('Checked cookies');
+  await page.getByLabel(/I checked the ingredients/).check();
+  await page.getByRole('button',{name:'Publish',exact:true}).click();
+  await expect(page.locator('#method li')).toHaveCount(9);
+  expect((await ok(observer.from('recipes').select().eq('id',r.id).single())).photo_path).toBeNull();
+  expect(await ok(observer.from('recipe_attachments').select().eq('recipe_id',r.id))).toHaveLength(0);
+  expect((await observer.storage.from('attachments').download(original.original_path)).error).toBeTruthy();
+ }finally{
+  if(original)await author.storage.from('attachments').remove([original.original_path]);
+  await author.from('cookbooks').delete().eq('id',book.id);
+ }
 });

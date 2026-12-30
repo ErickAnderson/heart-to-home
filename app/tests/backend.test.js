@@ -50,8 +50,37 @@ test('real Auth + database enforce author ownership, private drafts, sharing and
   const deniedDraftShare=await keeper.from('recipe_links').insert({recipe_id:draft.id});assert.ok(deniedDraftShare.error);
   const readDraft=await result(author.from('recipes').select().eq('id',draft.id).single());assert.equal(readDraft.status,'draft');
   const nowPublished=await result(author.from('recipes').update({status:'published'}).eq('id',draft.id).select().single());assert.equal(nowPublished.status,'published');assert.equal((await result(other.from('recipes').select().eq('id',draft.id))).length,1);
+  const changeRole=(c,role)=>result(c.from('members').update({role}).eq('cookbook_id',book.id).eq('user_id',users[1].id).select());
+  assert.equal((await changeRole(other,'viewer')).length,0);
+  assert.equal((await changeRole(keeper,'viewer'))[0].role,'viewer');
+  assert.equal((await result(author.from('recipes').update({title:'No edit'}).eq('id',published.id).select())).length,0);
+  assert.equal((await result(author.from('recipes').delete().eq('id',published.id).select())).length,0);
+  assert.ok((await author.from('recipes').insert(base)).error);
+  assert.equal((await changeRole(keeper,'editor'))[0].role,'editor');
+  const count=await result(keeper.rpc('cookbook_delete_count',{book:book.id}));
+  assert.equal(count,4);
+  const permanent=await result(keeper.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());
+  assert.equal(permanent.expires_at,'infinity');
+  await result(keeper.from('invites').delete().eq('id',permanent.id));
+  assert.ok((await other.rpc('accept_invite',{invite_token:permanent.token})).error);
+  assert.equal((await result(other.rpc('admin_published_recipes'))).length,0);
+  assert.ok((await other.rpc('admin_delete_published',{recipe:duplicate.id})).error);
   const deniedDelete=await result(other.from('recipes').delete().eq('id',published.id).select());assert.equal(deniedDelete.length,0);
   assert.equal((await result(keeper.from('recipes').delete().eq('id',published.id).select())).length,1,'Admin may delete published recipes');
   assert.equal((await result(author.from('recipes').delete().eq('id',draft.id).select())).length,1,'Owner may delete own recipe');
+  await result(other.from('members').delete().eq('cookbook_id',book.id).eq('user_id',users[2].id));
+  assert.equal((await result(other.from('recipes').select().eq('id',duplicate.id))).length,0);
+  const sql=statement=>execFileSync('supabase',['db','query','--yes',statement],{stdio:'pipe'});
+  sql(`insert into public.app_admins values ('${users[2].id}')`);
+  try{
+   const visible=await result(other.rpc('admin_published_recipes').eq('id',duplicate.id));
+   assert.equal(visible.length,1);
+   assert.equal(visible[0].recipe.import_text,undefined);
+   assert.equal((await result(other.rpc('admin_published_recipes').eq('id',partial.id))).length,0);
+   assert.ok((await other.rpc('admin_delete_published',{recipe:partial.id})).error);
+   assert.equal((await result(other.from('recipes').update({title:'No edit'}).eq('id',duplicate.id).select())).length,0);
+   await result(other.rpc('admin_delete_published',{recipe:duplicate.id}));
+   assert.equal((await result(author.from('recipes').select().eq('id',duplicate.id))).length,0);
+  }finally{sql(`delete from public.app_admins where user_id='${users[2].id}'`);}
  }finally{await keeper.from('cookbooks').delete().eq('id',book.id);for(const c of clients)await c.auth.signOut();}
 });

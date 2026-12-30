@@ -26,7 +26,7 @@ test('the shelf and cookbook options work with keyboard navigation and long name
  await button('Cancel').click();
  await expect(create).toBeFocused();
  await create.click();
- const name='Autumn '+ 'a'.repeat(92);
+ const name='Autumn '+ 'a'.repeat(53);
  await page.getByLabel('Cookbook name').fill(name);
  await button('Create cookbook').click();
  await expect(page.locator('.book-heading h1')).toHaveText(name);

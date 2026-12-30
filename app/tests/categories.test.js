@@ -19,3 +19,11 @@ test('tag matching ignores case and whitespace, counts characters and limits dis
  assert.throws(()=>normalizeTags(['🍴'.repeat(31)]),/30/);
  assert.throws(()=>normalizeTags(Array.from({length:11},(_,i)=>String(i))),/10/);
 });
+
+test('legacy aliases are exact matches and never rewrite modern tags',()=>{
+ const values=['Brunch','Brekkie','mains','Starters','side dish','Baking','beverages','Christmas baking'];
+ const imported=splitLegacyLabels({tags:values});
+ assert.deepEqual(imported.categories,['Breakfast','Dinner','Appetizers','Sides','Desserts','Drinks']);
+ assert.deepEqual(imported.tags,['Christmas baking']);
+ assert.deepEqual(splitLegacyLabels({tags:values,categories:['Breakfast']}).tags,values);
+});

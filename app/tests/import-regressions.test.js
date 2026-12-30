@@ -28,7 +28,8 @@ test('OCR uses printed metric equivalents and warns about reviewing image quanti
  const r=recipeFromText('Warm oats\nIngredients\n2 cup    Raisins    125 mL\nDirections\n1. Mix.',{preferMetricEquivalents:true});assert.deepEqual(r.ingredients[0],{ingredient:'Raisins',amount:'125',unit:'ml',notes:'printed kitchen measure: 2 cup'});r.import_text='[Image review required]\n'+r.import_text;assert.match(importWarning(r),/fractions/);
 });
 test('file boundaries reject unsupported formats, misleading MIME types and oversized uploads',()=>{
- for(const name of ['recipe.webp','recipe.gif','recipe.txt'])assert.throws(()=>validateImportFile({name,type:'',size:10}),/Choose a PDF/);
+ assert.equal(validateImportFile({name:'recipe.webp',type:'image/webp',size:10}),'webp');
+ for(const name of ['recipe.gif','recipe.txt'])assert.throws(()=>validateImportFile({name,type:'',size:10}),/Choose a PDF/);
  assert.throws(()=>validateImportFile({name:'recipe.png',type:'text/plain',size:10}),/Choose a PDF/);assert.throws(()=>validateImportFile({name:'recipe.pdf',type:'application/pdf',size:10*1024*1024+1}),/smaller than 10 MB/);
 });
 
@@ -58,4 +59,42 @@ test('older recipe rows decode only text fields without changing identifiers or 
  assert.equal(recipe.source_url,row.source_url);
  assert.equal(recipe.source_name,'A & B');
  assert.deepEqual(decodeRecipeText(recipe),recipe);
+});
+
+test('unheaded cards preserve preparation, ranges, attributed source and nested ingredient groups',()=>{
+ const r=recipeFromText('Berry Bars\nBy June Lee\nFor the base:\n1½ cups flour\n¼ teasp. salt\n1 egg yolk (beaten)\nFilling:\n2-3 cups berries,\nfinely chopped\n1 oz chocolate\nStir well.\nBake at 350°\nfor 5–8 minutes. Yield 3 doz. Cool completely.');
+ assert.equal(r.title,'Berry Bars');
+ assert.equal(r.source_author,'June Lee');
+ assert.deepEqual(r.ingredients.map(i=>[i.ingredient,i.amount,i.unit,i.notes]),[
+  ['flour','1½','cup',''],['salt','¼','tsp',''],['egg yolk','1','whole','beaten'],
+  ['berries','2–3','cup','finely chopped'],['chocolate','1','whole','measured as oz']
+ ]);
+ assert.equal(r.ingredients[3].section,'Filling');
+ assert.equal(r.yield_unit,'pieces');assert.equal(r.servings,36);
+ assert.equal(r.cook_minutes,null);
+ assert.deepEqual(r.steps,['Stir well.','Bake at 350° for 5–8 minutes.','Cool completely.']);
+});
+test('do not promote methods or recipe credits to titles, or nutrition notes to ingredients',()=>{
+ const r=recipeFromText('1/2 cup milk\nBeat until smooth.');
+ assert.equal(r.title,'');assert.equal(r.ingredients.length,1);
+ assert.deepEqual(r.steps,['Beat until smooth.']);
+ assert.equal(recipeFromText('Bake on a cookie sheet.').title,'');
+ const headed=recipeFromText('Brown Rice\n2 oz equivalent grains.\nIngredients\n2 cups rice\nMethod\nCook for 20 minutes.');
+ assert.equal(headed.ingredients.length,1);assert.equal(headed.cook_minutes,20);
+});
+test('one metric cup is 250 ml',async()=>{
+ const {formatIngredient}=await import('../src/ingredients.js');
+ assert.equal(formatIngredient('1 cup water',1,'metric'),'250 ml water');
+ assert.equal(formatIngredient('250 ml milk',1,'home'),'≈ 1 cup milk');
+});
+
+test('ambiguous scanned fractions leave the amount for review and keep the source',()=>{
+ const r=recipeFromText('Scones\nIngredients\n2 % cup milk\n? tsp salt\nDirections\nMix well.',{preferMetricEquivalents:true});
+ assert.deepEqual(r.ingredients.map(i=>[i.ingredient,i.amount,i.unit]),[['milk','','cup'],['salt','','tsp']]);
+ assert.match(r.import_text,/2 % cup milk/);
+});
+test('printed labels are distinct from recipe instructions',()=>{
+ const r=recipeFromText('Jam Cake\nCategories: Desserts\nKeywords: Fruit, Summer\n1 cup jam\nMix well.');
+ assert.deepEqual(r.categories,['Desserts']);assert.deepEqual(r.tags,['Fruit','Summer']);
+ assert.deepEqual(r.steps,['Mix well.']);
 });

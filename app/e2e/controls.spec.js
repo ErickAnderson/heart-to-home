@@ -18,7 +18,7 @@ test('quantity controls, native pickers and direct recipe actions work without e
  await page.evaluate(()=>{window.print=()=>window.__printed=true;});await print.click();expect(await page.evaluate(()=>window.__printed)).toBe(true);
  await print.focus();await expect(print.locator('..')).toHaveAttribute('data-tip','Print recipe');expect(await print.locator('..').evaluate(el=>getComputedStyle(el,'::before').visibility)).toBe('visible');
  await expect.poll(()=>print.locator('..').evaluate(el=>Number(getComputedStyle(el,'::before').opacity))).toBe(1);await page.screenshot({path:testInfo.outputPath('recipe-actions.png')});
- await copy.click();await expect(page.locator('#notice')).toContainText('Sign in with a real account');
+ await copy.click();await expect(page.locator('#problem')).toContainText('Sign in with a real account');
  await expect(page.locator('.recipe-card')).toHaveCount(0);
 });
 test('account and people actions have clear touch buttons and safe removal',async({page},testInfo)=>{

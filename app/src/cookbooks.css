@@ -28,10 +28,8 @@
 .cookbook-grid,.library .recipe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .cookbook-card,.library .recipe-card>a{display:flex;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:13px;text-decoration:none;color:var(--ink);background:var(--paper);cursor:pointer}
 .cookbook-card{flex-direction:column}
-.cookbook-card:nth-child(3n+1){--cover:var(--selected)}
-.cookbook-card:nth-child(3n){--cover:#e9e2d3}
 .book-cover{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;flex:none;background:var(--cover);color:var(--plum);overflow:hidden;font:12px Georgia,serif;text-align:center}
-.cookbook-card .book-cover{height:145px}
+.cookbook-card .book-cover{width:100%;aspect-ratio:4/3;align-self:center}
 .book-cover .app-icon{width:34px;height:34px;stroke-width:1.1}
 .library .book-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;opacity:0}
 .book-cover.has-image img{opacity:1}
@@ -43,7 +41,7 @@
 .ownership.mine{background:#f7eab9}
 .library .all-books{margin:12px 0;padding:10px 8px;color:var(--plum)}
 .book-heading{display:flex;align-items:center;gap:18px;padding-bottom:24px;position:relative}
-.book-heading .book-cover{width:100px;height:112px;border-radius:10px}
+.book-heading .book-cover{width:124px;aspect-ratio:4/3;border-radius:10px}
 .book-heading h1{font-size:clamp(28px,4vw,40px);line-height:1.13}
 .book-heading p{margin-top:7px;font-size:15px}
 .book-more{position:relative;align-self:flex-start;margin-left:auto;flex:none}
@@ -92,7 +90,7 @@
  .individual .recipe-grid{grid-template-columns:1fr}
  .cookbook-grid{gap:10px}
 }
-@media(max-width:740px){
+@media(max-width:767px){
  .app:has(.library)>header{height:68px}
  .library .welcome{padding:24px 0}
  .library .welcome p{font-size:15px;line-height:1.4}
@@ -105,7 +103,7 @@
  .shelf-actions .btn{flex:1 1 auto;gap:5px;font-size:13px;padding:10px 6px}
  .cookbook-grid,.library .recipe-grid{grid-template-columns:1fr;gap:11px}
  .cookbook-card{flex-direction:row;min-height:98px}
- .cookbook-card .book-cover{width:22%;height:auto}
+ .cookbook-card .book-cover{width:27%;height:auto;margin-left:10px;border-radius:8px}
  .cookbook-card .book-cover span,.recipe-card .book-cover span{display:none}
  .book-cover .app-icon{width:26px;height:26px}
  .book-copy{padding:10px 12px}
@@ -113,7 +111,7 @@
  .library .book-copy p{font-size:13px}
  .ownership{font-size:11px;margin-top:1px}
  .book-heading{align-items:flex-start;gap:12px;padding-bottom:18px;padding-right:43px}
- .book-heading .book-cover{width:21%;height:90px}
+ .book-heading .book-cover{width:24%;height:auto}
  .book-heading p{font-size:13px}
  .book-more{position:absolute;top:0;right:0}
  .book-more summary{padding:0;min-width:44px;min-height:44px}

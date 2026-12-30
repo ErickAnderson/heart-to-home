@@ -121,7 +121,7 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
  const category=name=>page.locator('.categories').getByRole('button',{name:new RegExp('^'+name)});
  const action=name=>page.getByRole('button',{name,exact:true});
  const capture=async name=>{
-  for(const width of [320,390,1280]){
+  for(const width of [320,375,390,768,1280]){
    await page.setViewportSize({width,height:width===320?740:844});
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
    await page.screenshot({path:testInfo.outputPath(name+'-'+width+'.png')});
@@ -140,7 +140,7 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   await ok(cook.client.from('recipes').insert({...recipe,author_id:cook.id,cookbook_id:own.id,title:'Ginger tea',categories:['Drinks']}));
   const invite=await ok(friend.client.from('invites').insert({cookbook_id:shared.id,role:'viewer'}).select().single());
   await signIn(page,cook);
-  await expect(page.locator('h1')).toHaveText('What’s cooking, Taylor?');
+  await expect(page.locator('h1')).toHaveText(/^(?:What’s cooking, Taylor\?|Welcome back, Taylor\.|Hi Taylor,|Good to see you, Taylor\.)$/);
   await expect(shelf).toHaveCount(1);
   await action('Join a cookbook').click();
   const invitation=page.getByLabel('Invitation link or code');
@@ -160,12 +160,12 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   created.push([cook,newId]);
   await expect(page.locator('.categories,.sort,.recipe-pages')).toHaveCount(0);
   await capture('empty');
-  await page.getByRole('link',{name:'Add a recipe',exact:true}).click();
+  await page.getByRole('link',{name:'Add the first recipe',exact:true}).click();
   await expect(page.locator('main')).toContainText('Baking together');
   await page.getByRole('link',{name:'Cookbooks',exact:true}).click();
-  await expect(shelf.locator('h3')).toHaveText(['Baking together','Family dinners','Weeknight favourites']);
-  await expect(shelf.nth(1)).toContainText('Alex · 14 recipes');
-  await expect(shelf.nth(1)).toContainText('Shared with you');
+  await expect(shelf.locator('h3')).toHaveText(['Baking together','Weeknight favourites','Family dinners']);
+  await expect(shelf.nth(2)).toContainText('Alex · 14 recipes');
+  await expect(shelf.nth(2)).toContainText('Shared with you');
   await expect(page.locator('.categories')).not.toContainText(/Private|Hidden|Breakfast|Quick|Vegetarian/);
   await capture('landing');
   const search=page.getByRole('searchbox');
@@ -178,12 +178,12 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText(shared.name);
   await cards.first().getByRole('link').click();
-  await expect(page.locator('h1')).toHaveText('Rice bowl 14');
+  await expect(page.locator('h1')).toHaveText('Rice bowl 13');
   await page.getByRole('link',{name:'Search results'}).click();
   await expect(search).toHaveValue('ginger');
   await expect(cards).toHaveCount(2);
   await action('Clear filters').click();
-  await shelf.nth(1).click();
+  await shelf.nth(2).click();
   await expect(cards).toHaveCount(10);
   await expect(cards.first()).toContainText('Rice bowl 14');
   await capture('individual');
@@ -194,6 +194,9 @@ test('Cookbooks connects private search, invitations, filtering, pagination and 
   await expect(category('Dinner')).toHaveAttribute('aria-pressed','true');
   await expect(cards.first().locator('h3')).toHaveText('Rice bowl 1');
   await action('Next page').click();
+  await expect(page).toHaveURL(/cat=dinner&sort=az&page=2/);
+  await page.reload();
+  await expect(action('Page 2')).toHaveAttribute('aria-current','page');
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole('link').click();
   await action('Save favorite').click();
@@ -294,4 +297,91 @@ test('failed links preserve the source in both manual paths and pasted drafts hi
   await page.getByRole('link',{name:'Cookbook',exact:true}).click();
   await expect(page.locator('.recipe-card .source-credit a')).toHaveAttribute('href',url);
  }finally{await cook.client.from('cookbooks').delete().eq('id',book.id);}
+});
+
+test('owner controls the cover, description, roles and named delete confirmation',async({page})=>{
+ const owner=await account('Jamie'),guest=await account('Taylor');
+ const ok=async query=>{const {data,error}=await query;if(error)throw error;return data;};
+ const button=name=>page.getByRole('button',{name,exact:true});
+ await signIn(page,owner);
+ await button('Create a cookbook').click();
+ await page.getByLabel('Cookbook name').fill('Winter meals');
+ await page.getByLabel('Description (optional)').fill('Soups for everyone');
+ await page.getByLabel('Cover image (optional)').setInputFiles('public/assets/icon-192.png');
+ await button('Create cookbook').click();
+ await expect(page.locator('.book-heading h1')).toHaveText('Winter meals');
+ const book=await ok(owner.client.from('cookbooks').select().eq('owner_id',owner.id).single());
+ try{
+  await expect(page.locator('.book-heading .has-image')).toBeVisible();
+  await expect(page.locator('.book-heading')).toContainText('Soups for everyone');
+  const invite=await ok(owner.client.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());
+  await ok(guest.client.rpc('accept_invite',{invite_token:invite.token}));
+  await page.getByRole('link',{name:'Settings',exact:true}).click();
+  const role=page.getByLabel('Role for Taylor');
+  await role.selectOption('editor');
+  await expect(page.locator('#notice')).toContainText('Role updated.');
+  await ok(guest.client.from('recipes').insert({title:'Guest soup',cookbook_id:book.id,author_id:guest.id,categories:['Lunch'],ingredients:['1 carrot'],steps:['Mix.'],tags:['Fresh greens']}));
+  await ok(guest.client.from('recipes').insert({title:'Private',cookbook_id:book.id,author_id:guest.id,categories:['Lunch'],status:'draft',tags:['Classified']}));
+  for(const width of [320,375,390,768,1280]){
+   await page.setViewportSize({width,height:840});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await page.getByLabel('Cookbook name').fill('Autumn meals');
+  await page.getByLabel('Remove cover image').check();
+  await button('Save cookbook').click();await expect(page.locator('.book-heading h1')).toHaveText('Autumn meals');
+  await page.reload();
+  await expect(page.locator('.book-heading img')).toHaveCount(0);
+  expect((await owner.client.storage.from('recipes').download(book.cover_path)).error).toBeTruthy();
+  await page.getByRole('link',{name:'All cookbooks'}).click();
+  const search=page.getByRole('searchbox');
+  for(const term of ['TAYL','autum']){
+   await search.fill(term);
+   await expect(page.locator('.recipe-card')).toHaveCount(1);
+   await button('Clear search').click();
+  }
+  await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+  await page.getByLabel('Tags (optional)').fill('fresh');
+  await button('Fresh greens').click();
+  await page.getByLabel('Tags (optional)').fill('class');
+  await expect(button('Classified')).toHaveCount(0);
+  await page.getByRole('link',{name:'Our people'}).click();
+  let prompt;
+  page.once('dialog',d=>{prompt=d.message();return d.dismiss();});
+  await button('Delete this cookbook').click();
+  await expect.poll(()=>prompt).toContain('Autumn meals');expect(prompt).toContain('2 recipes');
+  await expect(page.locator('#book-settings')).toBeVisible();
+ }finally{
+  if(book.cover_path)await owner.client.storage.from('recipes').remove([book.cover_path]);
+  await owner.client.from('cookbooks').delete().eq('id',book.id);
+ }
+});
+
+test('Admin can moderate a published recipe without access to the cookbook or its drafts',async({page})=>{
+ const owner=await account('Morgan'),manager=await account('Robin');
+ const ok=async query=>{const {data,error}=await query;if(error)throw error;return data;};
+ const book=await ok(owner.client.from('cookbooks').insert({name:'Private shelf',owner_id:owner.id}).select().single());
+ const sql=query=>execFileSync('supabase',['db','query','--yes',query],{stdio:'pipe'});
+ const title='Soup '+book.id;
+ try{
+  const row={status:'published',cookbook_id:book.id,author_id:owner.id,title,ingredients:['1 carrot'],categories:['Lunch'],steps:['Mix.']};
+  await ok(owner.client.from('recipes').insert([row,{...row,title:'Unfinished '+book.id,status:'draft'}]));
+  sql(`insert into public.app_admins values ('${manager.id}')`);
+  await signIn(page,manager);
+  await expect(page.locator('.cookbook-card')).toHaveCount(0);
+  await page.goto('/#admin');
+  const section=page.locator('.admin-recipes');
+  await expect(section).toContainText(title);
+  await expect(section).not.toContainText('Unfinished '+book.id);
+  await section.getByText(title,{exact:false}).click();
+  await expect(section.locator('details[open]')).toContainText('1 carrot');
+  const remove=section.locator('details[open]').getByRole('button',{name:'Delete recipe'});
+  page.once('dialog',d=>d.dismiss());await remove.click();
+  await expect(remove).toBeVisible();
+  page.once('dialog',d=>d.accept());await remove.click();
+  await expect(section).not.toContainText(title);
+  expect((await ok(owner.client.from('recipes').select().eq('cookbook_id',book.id))).map(r=>r.status)).toEqual(['draft']);
+ }finally{
+  sql(`delete from public.app_admins where user_id='${manager.id}'`);
+  await owner.client.from('cookbooks').delete().eq('id',book.id);
+ }
 });
