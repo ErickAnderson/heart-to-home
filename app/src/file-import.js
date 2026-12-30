@@ -8,7 +8,7 @@ export async function preparePhoto(file){
  try{image=await createImageBitmap(file);}
  catch{throw Error(/^hei/.test(ext)?'Save this photo as a JPG, then try again.':unreadable);}
  try{
-  if(!/^hei/.test(ext))return file;
+  if(!/^hei/.test(ext))return file.type?file:new File([file],file.name,{type:/^jpe?g$/.test(ext)?'image/jpeg':'image/'+ext});
   const canvas=photoCanvas(image);
   const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
   if(!jpg||jpg.size>10*1024*1024)throw Error('Save this photo as a JPG under 10 MB, then try again.');
@@ -25,7 +25,7 @@ function photoCanvas(image,contrast=false){
  ctx.drawImage(image,0,0,canvas.width,canvas.height);
  return canvas;
 }
-export function validateImportFile(file){const ext=file.name.split('.').pop().toLowerCase();const types={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic',heif:'image/heif'};if(!types[ext]||(file.type&&file.type!==types[ext]))throw Error('Choose a PDF, PNG, JPG or WebP recipe file.');if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');return ext;}
+export function validateImportFile(file){const ext=file.name.split('.').pop().toLowerCase();if(!file.size)throw Error(unreadable);const types={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic',heif:'image/heif'};if(!types[ext]||(file.type&&file.type!==types[ext]))throw Error('Choose a PDF, PNG, JPG or WebP recipe file.');if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');return ext;}
 export async function extractFile(file,onProgress=()=>{}){
  const ext=validateImportFile(file);let worker,text='',usedOCR=false;
  const ocr=async(image,width,height)=>{

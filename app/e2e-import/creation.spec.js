@@ -1,3 +1,4 @@
+import {photoContract,checkConsentAndRecovery} from './photo-contract.js';
 import {sites} from '../tests/recipe-sites.js';
 import {test,expect} from '@playwright/test';
 import {execFileSync} from 'node:child_process';
@@ -157,7 +158,9 @@ test('public recipe links from multiple publishers open attributable private dra
  }finally{await ok(author.from('cookbooks').delete().eq('id',book.id));}
 });
 
-test('headingless family photo keeps the recipe private through correction and publication',async({page},info)=>{
+const mockReading=process.env.VITE_IMAGE_IMPORT_ORIGIN==='http://127.0.0.1:5175';
+test((mockReading?'Simulated Worker • ':'Local reader • ')+'headingless family photo keeps the recipe private through correction and publication',async({page},info)=>{
+ const contract=mockReading?await photoContract(page,author,authorUser.id):null;
  const file=path.resolve('../_internal_notes/feedback-30/example recipe - sugar cookies.jpeg');
  test.skip(!fs.existsSync(file),'Private regression photo is only available locally.');
  const book=await ok(author.from('cookbooks').insert({name:'Photo review',owner_id:authorUser.id}).select().single());
@@ -172,12 +175,13 @@ test('headingless family photo keeps the recipe private through correction and p
   await page.getByRole('button',{name:'Crop & rotate'}).click();
   await expect(page.getByRole('button',{name:'Use this crop'})).toBeEnabled();
   await page.getByRole('button',{name:'Close dialog'}).click();
+  if(contract)await checkConsentAndRecovery(page,contract);
   await page.getByRole('button',{name:'Import from file'}).click();
   await expect(page.locator('.review-original')).toBeVisible({timeout:45000});
   const r=await ok(author.from('recipes').select().eq('cookbook_id',book.id).single());
   expect([r.status,r.title,r.categories,r.servings,r.yield_unit,r.source_author,r.prep_minutes,r.minutes,r.cook_minutes])
    .toEqual(['draft','Sugar Cookies',['Desserts'],36,'cookies','',null,null,null]);
-  expect(r.ingredients.map(i=>[i.ingredient,quantity(i.amount),i.unit,i.notes])).toEqual([
+  expect(r.ingredients.map(i=>[i.ingredient.toLowerCase(),quantity(i.amount),i.unit,i.notes])).toEqual([
    ['flour',1.5,'cup',''],['baking powder',1.5,'tsp',''],['salt',.25,'tsp',''],['vanilla',.5,'tsp',''],
    ['butter',.5,'cup',''],['sugar',.5,'cup','white'],['egg yolk',1,'whole','beaten'],['milk',3,'tbsp','']
   ]);
@@ -187,8 +191,18 @@ test('headingless family photo keeps the recipe private through correction and p
   expect(await ok(observer.from('recipes').select().eq('id',r.id))).toHaveLength(0);
   original=await ok(author.from('recipe_attachments').select().eq('recipe_id',r.id).single());
   expect(original.private_source).toBe(true);
-  await expect(page.locator('.review-guidance')).toContainText('°F or °C');
-  await expect(page.locator('.review-guidance')).toContainText('5-8 minutes');
+  if(contract){
+   expect(contract.requests()).toBe(2);
+   expect(r.steps).toEqual(contract.recipe.steps);
+   await expect(page.locator('.extracted-text')).toHaveText(contract.recipe.source_text);
+   await expect(page.locator('[name=steps]')).toHaveAccessibleDescription(/Please confirm °C or °F/);
+   await expect(page.locator('[name=source_author]')).toHaveAccessibleDescription(/cut off/);
+   await expect(page.locator('[name=cook_minutes]')).toHaveAccessibleDescription(/5-8 minutes/);
+   await expect(page.locator('main')).not.toContainText(/JSON|OCR|Gemini|API error|Photo checks/i);
+  }else{
+   await expect(page.locator('.review-guidance')).toContainText('°F or °C');
+   await expect(page.locator('.review-guidance')).toContainText('5-8 minutes');
+  }
   await expect(page.locator('[name=minutes].needs-review,[name=prep_minutes].needs-review,[name=tags].needs-review')).toHaveCount(0);
   for(const width of [320,375,390,768,1280]){
    await page.setViewportSize({width,height:844});
@@ -200,6 +214,7 @@ test('headingless family photo keeps the recipe private through correction and p
    }
   }
   await page.reload();await expect(page.locator('.original-inline img')).toBeVisible();
+  await page.screenshot({path:info.outputPath(contract?'simulated-review.png':'local-review.png'),fullPage:true});
   const title=page.getByLabel('Recipe name',{exact:true});
   await title.fill('Checked cookies');
   page.once('dialog',d=>d.dismiss());

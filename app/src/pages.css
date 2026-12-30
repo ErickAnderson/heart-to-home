@@ -157,3 +157,16 @@ dialog.feature-dialog{border-radius:var(--hth-radius-panel);margin:auto;height:f
  .recipe-story>p{display:block}
  .ingredients label:has(:checked) span{text-decoration:none}
 }
+
+/* Photo reading consent, recovery and source-specific review hints */
+#photo-recovery{display:flex;gap:var(--hth-space-2);flex-wrap:wrap;margin-block:var(--hth-space-3)}
+#file-preview .image-review-check{font-size:.9375rem;line-height:1.5}
+#recipe-form .photo-check{
+  color:var(--hth-warning);background:var(--hth-warning-bg);border-radius:var(--hth-radius-control);
+  padding:var(--hth-space-3);margin:var(--hth-space-2) 0;font-size:.875rem;line-height:1.5;font-weight:500;
+}
+.ingredient-editor-row .photo-check,.recipe-basics .photo-check{grid-column:1/-1}
+.review-layout .review-original{max-height:calc(100dvh - 128px);overflow:auto}
+@media(max-width:999px){.review-layout .review-original{max-height:none}}
+#recipe-form .quantity-control:has(.needs-review){border-color:var(--hth-warning)}
+#recipe-form .quantity-control .needs-review{border:none}

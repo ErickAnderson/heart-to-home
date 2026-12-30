@@ -5,6 +5,11 @@ import {createClient} from '@supabase/supabase-js';
 import {groceryIngredient,aisleFor,mergeGroceries} from './grocery.js';
 import samples from './sample-recipes.json';
 const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const IMAGE_IMPORT_URL='https://heart-to-home-import.tarajeanmc.workers.dev';
+// Local previews are outside the deployed Worker's origin list.
+const origin=globalThis.location?.origin;
+export const onlinePhotoReader=origin==='https://erickanderson.github.io'||
+ (import.meta.env.MODE==='backend'&&origin==='http://127.0.0.1:5175'&&origin===import.meta.env.VITE_IMAGE_IMPORT_ORIGIN);
 export const connected=!!(url&&key&&!key.startsWith('your-'));
 export const client=connected?createClient(url,key):null;
 let db,state;
