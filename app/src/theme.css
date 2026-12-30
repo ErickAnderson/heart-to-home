@@ -1,0 +1,85 @@
+/* Heirloom Kitchen 1.1. See docs/style-guide.md before changing these tokens. */
+@import '@fontsource-variable/dm-sans/index.css';
+
+:root, [data-theme="heirloom"] {
+  color-scheme: light;
+  --hth-parchment: #FFF9EF;
+  --hth-mulberry: #723D46;
+  --hth-cocoa: #472D30;
+  --hth-sage: #DDE4D2;
+  --hth-butter: #FFE1A8;
+  --hth-terracotta: #AA4939;
+
+  --hth-canvas: #F2E8DA;
+  --hth-background: var(--hth-parchment);
+  --hth-surface: #FFFDFA;
+  --hth-field: #FFFFFF;
+  --hth-text: var(--hth-cocoa);
+  --hth-text-muted: #70605B;
+  --hth-divider: #D8CDC0;
+  --hth-control-border: #8D7C72;
+  --hth-primary: var(--hth-mulberry);
+  --hth-on-primary: var(--hth-parchment);
+  --hth-primary-hover: #60323B;
+  --hth-primary-pressed: #512B33;
+  --hth-secondary: var(--hth-terracotta);
+  --hth-secondary-hover-bg: #F6E5DB;
+  --hth-selected-bg: #F3E0D9;
+  --hth-selected-text: var(--hth-mulberry);
+  --hth-focus: var(--hth-mulberry);
+  --hth-focus-gap: var(--hth-parchment);
+  --hth-sage-bg: var(--hth-sage);
+  --hth-butter-bg: var(--hth-butter);
+  --hth-on-accent: var(--hth-cocoa);
+
+  --hth-success: #426247;
+  --hth-success-bg: #E5ECDD;
+  --hth-warning: #80511D;
+  --hth-warning-bg: #FFF0CF;
+  --hth-error: #8C2E32;
+  --hth-error-bg: #F8E6E3;
+  --hth-info: #345969;
+  --hth-info-bg: #E5EFF1;
+
+  --hth-font-heading: Georgia, "Times New Roman", serif;
+  --hth-font-body: "DM Sans Variable", system-ui, sans-serif;
+  --hth-radius-control: 8px;
+  --hth-radius-card: 12px;
+  --hth-radius-panel: 16px;
+  --hth-radius-pill: 999px;
+  --hth-space-1: 4px;
+  --hth-space-2: 8px;
+  --hth-space-3: 12px;
+  --hth-space-4: 16px;
+  --hth-space-5: 24px;
+  --hth-space-6: 32px;
+  --hth-space-7: 48px;
+  --hth-shadow: 0 2px 8px rgb(71 45 48 / 7%);
+
+  /* DaisyUI semantic roles */
+  --color-base-100: var(--hth-background);
+  --color-base-200: var(--hth-surface);
+  --color-base-300: var(--hth-divider);
+  --color-base-content: var(--hth-text);
+  --color-primary: var(--hth-primary);
+  --color-primary-content: var(--hth-on-primary);
+  --color-secondary: var(--hth-secondary);
+  --color-secondary-content: var(--hth-on-primary);
+  --color-accent: var(--hth-butter-bg);
+  --color-accent-content: var(--hth-on-accent);
+  --color-neutral: var(--hth-text);
+  --color-neutral-content: var(--hth-surface);
+  --color-info: var(--hth-info-bg);
+  --color-info-content: var(--hth-info);
+  --color-success: var(--hth-success-bg);
+  --color-success-content: var(--hth-success);
+  --color-warning: var(--hth-warning-bg);
+  --color-warning-content: var(--hth-warning);
+  --color-error: var(--hth-error-bg);
+  --color-error-content: var(--hth-error);
+  --radius-field: var(--hth-radius-control);
+  --radius-selector: var(--hth-radius-control);
+  --radius-box: var(--hth-radius-card);
+  --depth: 0;
+  --noise: 0;
+}

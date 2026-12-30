@@ -1,0 +1,37 @@
+/* The symbol reinforces the message. The live region carries its full text. */
+:where(#notice,#problem,#connection,.local-banner,.offline-copy,.loading-page,p[role=alert],.review-guidance,.review-summary,.suggested,#import-status,#auth-message,.feature-status,.attachment-status,.invite-error):not(:empty){
+  --symbol:"i";--ink:var(--hth-info);--tint:var(--hth-info-bg);
+  position:relative;color:var(--ink);background:var(--tint);padding:12px 16px 12px 46px;
+  border-radius:var(--hth-radius-card);margin:16px 0;line-height:1.5;overflow-wrap:anywhere;
+}
+:where(#notice,#problem,#connection,.local-banner,.offline-copy,p[role=alert],.review-guidance,.review-summary,.suggested,#import-status,#auth-message,.feature-status,.attachment-status,.invite-error):not(:empty)::before{
+  content:var(--symbol) / "";display:grid;place-items:center;position:absolute;left:14px;top:14px;
+  width:20px;height:20px;font:700 .875rem/1 var(--hth-font-body);border-radius:50%;border:2px solid currentColor;box-sizing:border-box;
+}
+.local-banner:not(:empty){padding-block:4px}
+.local-banner summary:not(.btn){color:inherit}
+:is(.review-guidance,.review-summary,.suggested,[data-tone=warning]):not(:empty){
+  --symbol:"!";--ink:var(--hth-warning);--tint:var(--hth-warning-bg);
+}
+:is([data-tone=success],#auth-message):not(:empty){
+  --symbol:"✓";--ink:var(--hth-success);--tint:var(--hth-success-bg);
+}
+:is(#problem,p[role=alert],.invite-error,[data-tone=error]):not(:empty){
+  --symbol:"!";--ink:var(--hth-error);--tint:var(--hth-error-bg);
+}
+:is(#notice,#problem,.loading-page):not(:empty){
+  position:fixed;left:50%;transform:translateX(-50%);z-index:100;margin:0;
+  width:max-content;max-width:min(92vw,600px);box-shadow:var(--hth-shadow);
+}
+:is(#notice,#problem):not(:empty){bottom:calc(max(98px,6rem) + env(safe-area-inset-bottom))}
+#problem:not(:empty){display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-height:55dvh;overflow:auto;border:1px solid currentColor}
+#problem span{flex:1;min-width:min(140px,100%)}
+#problem button{color:var(--hth-error);padding-inline:8px}
+#notice,.loading-page{pointer-events:none}
+.loading-page:not(:empty){top:16px;padding-left:16px}
+.btn[aria-busy=true] .app-icon,.loading-page::before,.boot::before{
+  content:'';display:inline-block;vertical-align:middle;width:18px;height:18px;margin-right:6px;
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:reading 1s linear infinite;
+}
+.btn[aria-busy=true] .app-icon>*{visibility:hidden}
+@keyframes reading{to{rotate:360deg}}

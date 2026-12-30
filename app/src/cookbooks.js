@@ -35,13 +35,13 @@ export function libraryResults(recipes,state,favourites,catalog,people=new Map()
  return {options:options.filter(c=>c.count),total,page,pages,start,available:matches.length,title:selected?.label||'All recipes',rows:filtered.slice(start,start+perPage)};
 }
 
-function cover(path,label){
- return `<span class="book-cover" aria-hidden="true" ${path?`data-photo="${e(path)}"`:''}>${icon('favourite')}<span>${label}</span></span>`;
+function cover(path){
+ return `<span class="book-cover" aria-hidden="true" ${path?`data-photo="${e(path)}"`:''}></span>`;
 }
 function cookbookCard(book,user,owner,n){
  const owned=book.owner_id===user;
  return `<a class="cookbook-card" href="#book/${e(book.id)}">
-  ${cover(book.cover_path,'A cookbook to keep')}
+  ${cover(book.cover_path)}
   <div class="book-copy"><h3>${e(book.name)}</h3><p>${e(owner)} · ${count(n)}</p>
    <span class="ownership ${owned?'mine':''}">${owned?'Owned by you':'Shared with you'}</span>
   </div>
@@ -50,7 +50,7 @@ function cookbookCard(book,user,owner,n){
 function recipeCard(r,book,author){
  const meta=[author,r.minutes?`${r.minutes} min`:'',r.servings?`${r.servings} ${r.yield_unit}`:''].filter(Boolean);
  return `<article class="recipe-card"><a href="#recipe/${e(recipeSlug(r))}">
-  ${cover(r.photo_path,'A recipe to keep')}
+  ${cover(r.photo_path)}
   <div class="book-copy"><h3>${e(r.title)}</h3>${book?`<p class="result-book">${e(book.name)}</p>`:''}
   <p>${e(meta.join(' · '))}</p>
   <div class="category-tags">${(r.categories||[]).map(t=>`<span>${e(t)}</span>`).join('')}</div></div>
@@ -123,7 +123,7 @@ function landing(profile,books,connected){
  ][Math.floor(Math.random()*4)];
  return `<section class="welcome"><h1>${hello}</h1><p>${message}</p></section>
   <label class="search-label" for="search">Search all recipes</label>
-  <div class="search-control">${icon('search')}<input class="input" id="search" type="search" placeholder="Find a recipe, ingredient or tag…"><button class="btn btn-ghost clear-search" data-library="clear" aria-label="Clear search" hidden>${icon('close')}</button></div>
+  <div class="search-control">${icon('search')}<input class="input" id="search" type="search" placeholder="Recipe, ingredient or tag…"><button class="btn btn-ghost clear-search" data-library="clear" aria-label="Clear search" hidden>${icon('close')}</button></div>
   <div class="categories" role="group" aria-label="Recipe categories"></div>
   <section class="shelf"><div class="shelf-heading">
    <div><h2>Your cookbooks</h2><p>${count(books.length,'cookbook')}</p></div>
@@ -137,7 +137,7 @@ function landing(profile,books,connected){
 }
 function individual(book,owner,n,editable,connected,owned){
  return `<a class="btn btn-ghost all-books" href="#book">${icon('back')}All cookbooks</a>
-  <section class="book-heading">${cover(book.cover_path,'')}
+  <section class="book-heading">${cover(book.cover_path)}
    <div><h1>${e(book.name)}</h1><p>By ${e(owner)} · ${count(n)}</p>${book.description?`<p>${e(book.description)}</p>`:''}
    ${owned?`<a class="btn btn-outline settings-link" href="#people">${icon('admin')}Settings</a>`:''}</div>
    ${moreMenu(connected)}

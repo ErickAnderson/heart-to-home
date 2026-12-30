@@ -18,3 +18,7 @@
 - Keep native select pickers visibly distinct from text inputs; numeric controls need visible increment/decrement affordances while fraction quantities remain editable.
 - Review profile/account, people/invitations, editor, recipe, groceries and signed-out/shared views when auditing UI consistency. Verify 320px and 390px screens plus desktop; check overflow, long names and keyboard access.
 - Every interactive control needs deliberate default, hover (fine pointers), pressed/active (touch and mouse), keyboard-focus and disabled states. Share hover/pressed colors where appropriate; do not rely on hover to communicate functionality on phones. Use pointer cursors for enabled actions/pickers and not-allowed cursors for disabled controls. Respect reduced motion and avoid hover-only actions.
+
+## Heirloom Kitchen
+
+Before creating or restyling any page or component, read [the style guide](docs/style-guide.md) and inspect [the shared theme](app/src/theme.css) and existing components. Reuse semantic roles and verify contrast and interaction states. Changes to the standard require explicit approval and coordinated updates to the guide, changelog and theme. Keep functional specifications and permissions intact.

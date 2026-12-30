@@ -13,6 +13,7 @@ export function sourceCredit(recipe){
 }
 
 export function offerFallback(form,url,status){
+ status.dataset.tone='error';
  status.textContent=importFailure;
  const paste=document.querySelector('#paste-recipe');
  paste.open=true;
@@ -46,6 +47,7 @@ export function highlightMissing(form,recipe){
   const fields=new Set();
   function mark(el,name,missing=!el.value.trim()){
    el.classList.toggle('needs-review',missing);
+   el.classList.toggle('optional-blank',missing&&['total time','prep time','cook time','tags','amounts'].includes(name));
    if(missing)fields.add(name);
   }
   for(const [field,name] of Object.entries({title:'recipe name',servings:'yield',minutes:'total time',
