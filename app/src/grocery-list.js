@@ -82,7 +82,11 @@ export function groceryList({book,editable,prefs,field,action,shell,notice,probl
  // access rules, including after reconnecting and after a burst of changes.
  if(api.client){
   const filter={schema:'public',table:'grocery_updates',filter:'cookbook_id=eq.'+book.id};
-  channel=api.client.channel('groceries-'+crypto.randomUUID())
+  // Wait for database changes to be flowing before the catch-up read.
+  // A socket join alone can precede replication on a cold connection.
+  channel=api.client.channel('groceries-'+crypto.randomUUID(),{
+   config:{postgres_changes_options:{wait:true}}
+  })
    .on('postgres_changes',{...filter,event:'INSERT'},schedule)
    .on('postgres_changes',{...filter,event:'UPDATE'},schedule)
    .subscribe(status=>{connected=status==='SUBSCRIBED';if(connected)schedule();});
