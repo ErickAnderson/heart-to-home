@@ -116,7 +116,4 @@
  .shelf-actions .app-icon{width:16px;height:16px}
 }
 .shelf-heading{flex-wrap:wrap}
-.library .recipe-card:has(.source-credit){display:flex;flex-direction:column}
-.library .recipe-card:has(.source-credit)>a{height:auto;flex:1}
-.library .recipe-card .source-credit{margin:4px 6px}
 .categories .btn[aria-pressed=false]:is(:active,.is-pressed){background:var(--hth-selected-bg)}

@@ -9,6 +9,6 @@ test('capture key screens for UX review',async({page},testInfo)=>{
  await page.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await expect(page.locator('#recipe-form')).toBeVisible();
  await page.screenshot({path:testInfo.outputPath('editor.png'),fullPage:true});
- await page.getByRole('link',{name:'Your profile',exact:true}).click();await expect(page.locator('#profile-form')).toBeVisible();
+ await page.getByRole('link',{name:'My profile',exact:true}).click();await expect(page.locator('.profile-hero')).toBeVisible();
  await page.screenshot({path:testInfo.outputPath('profile.png'),fullPage:true});
 });

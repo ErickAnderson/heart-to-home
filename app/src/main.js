@@ -1,7 +1,6 @@
-import {directory,peoplePage,settingsPage,settingsDirty} from './people.js';
-import {myRecipes} from './my-recipes.js';
-import {entryMarkup,readingNotice} from './recipe-entry.js';
-import {setupMedia,saveWithMedia} from './editor-media.js';
+import {unsaved,saving,isSaving} from './unsaved.js';
+import {initials,showPortrait} from './identity.js';
+
 import {imageReview,requestRecipe,validateText} from './image-import.js';
 import {sourceCredit,offerFallback,highlightMissing,readCookbook,parsePastedRecipe} from './recipe-import-ui.js';
 import {renderLibrary,invitationToken,bookFields,coverFile} from './cookbooks.js';
@@ -11,10 +10,10 @@ import * as api from './data.js';
 import {ingredientRow,readIngredientRows,fillIngredients,addSection,confirmChange,editorState,setupTimes} from './editor.js';
 import {ingredientText,normalizeIngredients,formatIngredient,originalSystem,recipeSlug,scaleIngredient,quantity} from './ingredients.js';
 import {decodeRecipeText} from './import-parser.js';
-import {appLocale,escapeHTML as e,personLabel,lines,scale,ingredientDisplay,temperatureDisplay} from './domain.js';
-import {attachmentsPanel,cropAttachment} from './attachments.js';
+import {appLocale,escapeHTML as e,personLabel,lines,scale,temperatureDisplay} from './domain.js';
+
 import * as offline from './offline.js';
-import {aisles,aisleFor} from './grocery.js';
+
 import {featureDialog,closeFeatureDialog} from './feature-dialog.js';
 let offlineGeneration=0,offlineMode=false,offlineRows=[],offlineSnapshot=null,offlineURLs=[];
 const $=s=>document.querySelector(s),root=$('#app');
@@ -96,7 +95,7 @@ function problem(message){
 function go(route){if(location.hash===route)routePage();else location.hash=route;}
 
 const navIcon=name=>icon(name==='edit'?'plus':name==='my-recipes'?'drafts':name);
-function shell(content,active='book'){root.innerHTML=`<div class="app"><header>${brandLink('#book')}<a class="profile-link" href="#profile" aria-label="Your profile">${e(profile?.name?.[0]||'♡')}</a></header>${!api.connected?'<details class="local-banner"><summary>Local review · Saved on this device</summary><p>Shared accounts are not connected yet. Recipes and changes stay in this browser.</p></details>':''}<div id="connection" ${navigator.onLine?'hidden':''}>You’re offline. Open your saved recipes for cooking and reading.</div><main>${content}</main><nav class="dock-nav" aria-label="Main navigation">${(offlineMode?[['offline','Saved offline']]:[['book','Cookbooks'],['edit','Add recipe'],['groceries','Groceries'],['my-recipes','My recipes']]).map(([r,l])=>`<a href="#${r}" ${active===r?'aria-current="page"':''}>${navIcon(r)}<span>${l}</span></a>`).join('')}</nav></div>`;enhanceSelects(root);}
+function shell(content,active='book'){root.innerHTML=`<div class="app"><header>${brandLink('#book')}<a class="profile-link" href="#profile" aria-label="My profile">${e(initials(profile?.name))}</a></header>${!api.connected?'<details class="local-banner"><summary>Local review · Saved on this device</summary><p>Shared accounts are not connected yet. Recipes and changes stay in this browser.</p></details>':''}<div id="connection" ${navigator.onLine?'hidden':''}>You’re offline. Open your saved recipes for cooking and reading.</div><main>${content}</main><nav class="dock-nav" aria-label="Main navigation">${(offlineMode?[['offline','Saved offline']]:[['book','Cookbooks'],['edit','Add recipe'],['groceries','Groceries'],['my-recipes','My recipes']]).map(([r,l])=>`<a href="#${r}" ${active===r?'aria-current="page"':''}>${navIcon(r)}<span>${l}</span></a>`).join('')}</nav></div>`;enhanceSelects(root);showPortrait($('.profile-link'),profile);}
 async function avatar(p){const src=await api.photo(p?.avatar_path,'avatars');return src?`<img class="avatar" src="${e(src)}" alt="${e(p.name)}">`:`<span class="avatar initial" aria-hidden="true">${e(p?.name?.[0]||'?')}</span>`;}
 function member(id){return roster.find(p=>p.id===id)||credits.find(p=>p.id===id)||{name:'Contributor'};}
 function canEdit(){return !offlineMode&&!!me&&(book?.owner_id===me.id||members.find(m=>m.user_id===me.id)?.role==='editor');}
@@ -146,7 +145,7 @@ async function joinBook(token){
 async function boot(){try{offlineMode=false;offlineSnapshot=null;if(!navigator.onLine&&!location.hash.startsWith('#shared/')){const identity=await offline.offlineIdentity();if(identity){me={id:identity.id};profile=identity;prefs={measurements:profile.measurements||'metric',temperature:profile.temperature||'c'};offlineMode=true;await offlinePage(location.hash.split('/')[0]==='#offline'?location.hash.split('/')[1]:null);return;}}if(location.hash.startsWith('#shared/')){await sharedPage(location.hash.split('/').at(-1));return;}me=await api.user();if(!me){authPage();return;}appAdmin=await api.isAdmin(me.id);profile=(await api.select('profiles',{id:me.id}))[0];if(!profile)throw Error('Your profile could not be loaded.');prefs={measurements:profile.measurements||'metric',temperature:profile.temperature||'c'};const pending=localStorage.getItem('hth-pending-invite');if(pending&&api.connected){try{history.replaceState(null,'',await joinBook(pending));}
  catch(err){localStorage.removeItem('hth-pending-invite');history.replaceState(null,'','#book');problem(friendly(err));}}if(!await loadRouteBook(true))return;
  await offline.rememberIdentity(profile);
- await offline.pruneOffline(me.id,published.map(r=>r.id));
+ if(await offline.pruneOffline(me.id,published.map(r=>r.id)))offline.preparePrint().catch(()=>notice('Open Saved offline when connected to update the printing tools.','warning'));
  await routePage(true);}catch(err){shell(`<h1>Let’s try again.</h1><p role="alert">${e(friendly(err))}</p>${action('Retry','retry')}<a class="btn btn-outline" href="#offline">${icon('offline')}Open saved recipes</a>`);}}
 function passwordField(label,autocomplete){
  return `<div class="field"><label for="field-password">${label}</label>
@@ -167,6 +166,7 @@ function togglePassword(button){
  button.innerHTML=icon(reveal?'hide-password':'show-password');
 }
 function authPage(mode='login'){
+ stopShopping();
  stopAccessWatch();
  stopCategoryUpdates();
  libraryVersion++;published=[];returnView=null;books=[];book=null;recipes=[];members=[];roster=[];fav=[];
@@ -195,8 +195,8 @@ async function bookPage(id){
  if(id)watchAccess(book,'book');
  window.scrollTo(0,restore?.scroll||0);
 }
-async function recipePage(id){current=offlineSnapshot?.recipe||recipes.find(r=>r.id===id||recipeSlug(r)===id);if(!current)throw Error('Recipe unavailable. It may have been removed or belong to another cookbook.');amount=Number(current.servings);recipeMeasurements=current.entry_measurements||originalSystem(current.ingredients);history.replaceState(null,'','#'+(offlineMode?'offline/':'recipe/')+recipeSlug(current));document.title=current.title+' · Heart to Home';const back=returnView?.recipe===location.hash?returnView.href:'#book/'+book.id;
- const author=member(current.author_id),photo=offlineSnapshot?.cover?offlineURL(offlineSnapshot.cover):offlineMode?'':await api.photo(current.photo_path);shell(`<div class="recipe-toolbar"><a href="${offlineMode?'#offline':e(back)}" class="back">${icon('back')} ${offlineMode?'Saved recipes':back==='#book'?'Search results':back?.startsWith('#my-recipes')?'My recipes':'Cookbook'}</a><div class="recipe-quick-actions" role="group" aria-label="Recipe actions">${iconAction('Print recipe','print')}${canEdit()?iconAction('Copy recipe','duplicate'):''}${!offlineMode&&api.connected&&book.owner_id===me.id?iconAction('Share recipe','share'):''}${canEditRecipe(current)?`<span class="tooltip tooltip-bottom" data-tip="Edit recipe"><a class="btn btn-ghost btn-square icon-button" aria-label="Edit recipe" href="#edit/${recipeSlug(current)}">${icon('edit')}</a></span>`:''}${canDeleteRecipe(current)?iconAction('Delete recipe','delete-recipe','','btn-ghost danger'):''}</div></div><article class="recipe-detail">${photo?`<img class="detail-photo" src="${e(photo)}" alt="${e(current.title)}">`:''}<h1>${e(current.title)}</h1><div class="byline">${current.source_author?`<strong>Recipe by ${e(current.source_author)}</strong>`:''}${current.source_author?.toLowerCase()===personLabel(author).toLowerCase()?'':`${await avatar(author)}<span>Added by ${e(personLabel(author))}</span>`}</div>${recipeLabels(current)}<p class="recipe-meta">${current.minutes?e(current.minutes)+' minutes · ':''}<span id="yield"></span></p><div class="recipe-actions">${action('Start cooking','cook')}${!offlineMode?action(fav.some(f=>f.recipe_id===current.id)?'Saved':'Save','favourite',`aria-label="${fav.some(f=>f.recipe_id===current.id)?'Remove favorite':'Save favorite'}" aria-pressed="${fav.some(f=>f.recipe_id===current.id)}"`,'btn-outline'):''}${action(offlineMode?'Remove device copy':'Save offline',offlineMode?'remove-offline':'save-offline','','btn-outline')}</div>${offlineMode?`<p class="hint offline-copy">Saved copy · ${e(new Date(offlineSnapshot.saved_at).toLocaleString(appLocale))}. Changes and comments need a connection.</p>`:''}${current.story?`<details class="recipe-story"><summary>The story behind this recipe</summary><p class="story">${e(current.story)}</p></details>`:''}<div id="share-result"></div><div class="section-title"><h2>Ingredients</h2><fieldset class="measurement-toggle"><legend class="sr-only">Recipe measurements</legend><label><input type="radio" name="recipe-measurements" value="metric" ${recipeMeasurements==='metric'?'checked':''}>Metric</label><label><input type="radio" name="recipe-measurements" value="home" ${recipeMeasurements==='home'?'checked':''}>Home</label></fieldset></div><div class="yield-panel" ${current.servings?'':'hidden'}><span>How much are we making?</span><div class="serving-controls">${action('','less','aria-label="Fewer servings"','btn-outline')}<span id="amount" aria-live="polite"></span>${action('','more','aria-label="More servings"','btn-outline')}</div></div><details class="measurement-help"><summary>Measurements &amp; substitutions</summary><p class="hint">Conversions are approximate. Cup size: 250 mL; tablespoon: 15 mL; teaspoon: 5 mL. Ingredients without a known weight-to-volume equivalent stay in their original units. Cooking times are unchanged.</p>${!offlineMode?`<a class="btn btn-outline" href="#profile">${icon('edit')}Measurement preferences</a>`:''}</details>${!offlineMode?'<p class="hint pantry-hint">Tick ingredients you already have to leave them off your shopping list.</p>':''}<ul id="ingredient-list" class="ingredients"></ul>${canEdit()?action('Add to groceries','add-groceries'):''}<h2>Let’s make it</h2><ol class="method" id="method"></ol>${sourceCredit(current,true)}<div id="recipe-attachments"></div><section class="comments" ${offlineMode?'hidden':''}><h2>Around the table</h2><p>Cooking notes and memories, shared with this cookbook.</p><div id="comments-list">Loading comments…</div><form id="comment-form">${area('Leave a comment','body','','required maxlength="2000" placeholder="How did it turn out? Share a tip or a memory…"')}<button class="btn btn-primary comment-submit">${icon('send')}Post comment</button></form></section></article><dialog id="cook-dialog" aria-labelledby="cook-title"><div class="cook-shell"><header><span>Cooking mode</span>${action('Close','close-cook','','btn-ghost')}</header><h2 id="cook-title">${e(current.title)}</h2><p id="cook-progress" aria-live="polite"></p><progress id="cook-meter" aria-label="Cooking progress" value="1" max="1"></progress><div id="cook-text" tabindex="-1"></div><details><summary>Check ingredients</summary><ul id="cook-ingredients"></ul></details><p id="wake-status" class="hint"></p><footer>${action('Previous','previous','','btn-outline')}${action('Next step','next')}</footer></div></dialog>`);renderIngredients();await attachmentsPanel($('#recipe-attachments'),current,canEditRecipe(current),offlineMode?offlineSnapshot.attachments:null,notice);if(offlineMode)return;await comments();poll=setInterval(()=>{if(!document.hidden&&!$('#comment-form textarea')?.value)comments().catch(()=>{});},15000);}
+async function recipePage(id){current=offlineSnapshot?.recipe||recipes.find(r=>r.id===id||recipeSlug(r)===id);if(!current)throw Error('Recipe unavailable. It may have been removed or belong to another cookbook.');amount=Number(current.servings);recipeMeasurements=profile?.measurements?(prefs.measurements==='kitchen'?'home':'metric'):current.entry_measurements||originalSystem(current.ingredients);history.replaceState(null,'','#'+(offlineMode?'offline/':'recipe/')+recipeSlug(current));document.title=current.title+' · Heart to Home';const back=returnView?.recipe===location.hash?returnView.href:'#book/'+book.id;
+ const author=member(current.author_id),photo=offlineSnapshot?.cover?offlineURL(offlineSnapshot.cover):offlineMode?'':await api.photo(current.photo_path);shell(`<div class="recipe-toolbar"><a href="${offlineMode?'#offline':e(back)}" class="back">${icon('back')} ${offlineMode?'Saved recipes':back==='#book'?'Search results':back?.startsWith('#my-recipes')?'My recipes':'Cookbook'}</a><div class="recipe-quick-actions" role="group" aria-label="Recipe actions">${iconAction('Print recipe','print')}${canEdit()?iconAction('Copy recipe','duplicate'):''}${!offlineMode&&api.connected&&book.owner_id===me.id?iconAction('Share recipe','share'):''}${canEditRecipe(current)?`<span class="tooltip tooltip-bottom" data-tip="Edit recipe"><a class="btn btn-ghost btn-square icon-button" aria-label="Edit recipe" href="#edit/${recipeSlug(current)}">${icon('edit')}</a></span>`:''}${canDeleteRecipe(current)?iconAction('Delete recipe','delete-recipe','','btn-ghost danger'):''}</div></div><article class="recipe-detail">${photo?`<img class="detail-photo" src="${e(photo)}" alt="${e(current.title)}">`:''}<h1>${e(current.title)}</h1><div class="byline">${current.source_author?`<strong>Recipe by ${e(current.source_author)}</strong>`:''}${current.source_author?.toLowerCase()===personLabel(author).toLowerCase()?'':`${await avatar(author)}<span>Added by ${e(personLabel(author))}</span>`}</div>${recipeLabels(current)}<p class="recipe-meta">${current.minutes?e(current.minutes)+' minutes · ':''}<span id="yield"></span></p><div class="recipe-actions">${action('Start cooking','cook')}${!offlineMode?action(fav.some(f=>f.recipe_id===current.id)?'Saved':'Save','favourite',`aria-label="${fav.some(f=>f.recipe_id===current.id)?'Remove favorite':'Save favorite'}" aria-pressed="${fav.some(f=>f.recipe_id===current.id)}"`,'btn-outline'):''}${action(offlineMode?'Remove device copy':'Save offline',offlineMode?'remove-offline':'save-offline','','btn-outline')}</div>${offlineMode?`<p class="hint offline-copy">Saved copy · ${e(new Date(offlineSnapshot.saved_at).toLocaleString(appLocale))}. Changes and comments need a connection.</p>`:''}${current.story?`<details class="recipe-story"><summary>The story behind this recipe</summary><p class="story">${e(current.story)}</p></details>`:''}<div id="share-result"></div><div class="section-title"><h2>Ingredients</h2><fieldset class="measurement-toggle"><legend class="sr-only">Recipe measurements</legend><label><input type="radio" name="recipe-measurements" value="metric" ${recipeMeasurements==='metric'?'checked':''}>Metric</label><label><input type="radio" name="recipe-measurements" value="home" ${recipeMeasurements==='home'?'checked':''}>Home</label></fieldset></div><div class="yield-panel" ${current.servings?'':'hidden'}><span>How much are we making?</span><div class="serving-controls">${action('','less','aria-label="Fewer servings"','btn-outline')}<span id="amount" aria-live="polite"></span>${action('','more','aria-label="More servings"','btn-outline')}</div></div><details class="measurement-help"><summary>Measurements &amp; substitutions</summary><p class="hint">Conversions are approximate. Cup size: 250 mL; tablespoon: 15 mL; teaspoon: 5 mL. Ingredients without a known weight-to-volume equivalent stay in their original units. Cooking times are unchanged.</p>${!offlineMode?`<a class="btn btn-outline" href="#profile">${icon('edit')}Measurement preferences</a>`:''}</details>${!offlineMode?'<p class="hint pantry-hint">Tick ingredients you already have to leave them off your shopping list.</p>':''}<ul id="ingredient-list" class="ingredients"></ul>${canEdit()?action('Add to groceries','add-groceries'):''}<h2>Let’s make it</h2><ol class="method" id="method"></ol>${sourceCredit(current,true)}<div id="recipe-attachments"></div><section class="comments" ${offlineMode?'hidden':''}><h2>Around the table</h2><p>Cooking notes and memories, shared with this cookbook.</p><div id="comments-list">Loading comments…</div><form id="comment-form">${area('Leave a comment','body','','required maxlength="2000" placeholder="How did it turn out? Share a tip or a memory…"')}<button class="btn btn-primary comment-submit">${icon('send')}Post comment</button></form></section></article><dialog id="cook-dialog" aria-labelledby="cook-title"><div class="cook-shell"><header><span>Cooking mode</span>${action('Close','close-cook','','btn-ghost')}</header><h2 id="cook-title">${e(current.title)}</h2><p id="cook-progress" aria-live="polite"></p><progress id="cook-meter" aria-label="Cooking progress" value="1" max="1"></progress><div id="cook-text" tabindex="-1"></div><details><summary>Check ingredients</summary><ul id="cook-ingredients"></ul></details><p id="wake-status" class="hint"></p><footer>${action('Previous','previous','','btn-outline')}${action('Next step','next')}</footer></div></dialog>`);renderIngredients();await (await import('./attachments.js')).attachmentsPanel($('#recipe-attachments'),current,canEditRecipe(current),offlineMode?offlineSnapshot.attachments:null,notice);if(offlineMode)return;await comments();poll=setInterval(()=>{if(!document.hidden&&!$('#comment-form textarea')?.value)comments().catch(()=>{});},15000);}
 function renderIngredients(){const display=current.ingredients.map(x=>formatIngredient(x,current.servings?amount/current.servings:1,recipeMeasurements));$('#ingredient-list').innerHTML=display.map((x,i)=>`${current.ingredients[i]?.section&&current.ingredients[i].section!==current.ingredients[i-1]?.section?`<li class="ingredient-section-title"><h3>${e(current.ingredients[i].section)}</h3></li>`:''}<li><label><input class="checkbox" type="checkbox"><span>${e(x)}</span></label></li>`).join('');$('#amount').textContent=$('#yield').textContent=current.servings?(amount+' '+current.yield_unit).trim():'';$('#method').innerHTML=current.steps.map(s=>`<li>${e(temperatureDisplay(s,prefs))}</li>`).join('');}
 async function comments(){const rows=(await api.select('comments',{recipe_id:current.id})).sort((a,b)=>a.created_at.localeCompare(b.created_at));const html=await Promise.all(rows.map(async c=>{const p=member(c.author_id);return `<article class="comment">${await avatar(p)}<div><strong>${e(personLabel(p))}</strong><time datetime="${e(c.created_at)}">${e(new Date(c.created_at).toLocaleString(appLocale,{dateStyle:'medium',timeStyle:'short'}))}</time><p>${e(c.body)}</p>${c.author_id===me.id?action('Remove','remove-comment',`data-id="${c.id}" aria-label="Remove your comment"`,'btn-outline danger'):''}</div></article>`;}));if($('#comments-list'))$('#comments-list').innerHTML=html.join('')||'<p>No comments yet. Be the first to leave a note.</p>';}
 async function writableBooks(){
@@ -204,6 +204,9 @@ async function writableBooks(){
  return available.filter(b=>b.owner_id===me.id||roles.some(m=>m.cookbook_id===b.id&&m.role==='editor'));
 }
 async function editPage(id){
+ const route=location.hash;
+ const [{entryMarkup},{setupMedia}]=await Promise.all([import('./recipe-entry.js'),import('./editor-media.js')]);
+ if(location.hash!==route)return;
  let r={};
  if(id){
   api.requireAccount();
@@ -256,7 +259,7 @@ function discardPrompt(){
  return confirmChange('Discard your changes?','Your unsaved recipe changes will be lost.','Discard changes','Keep editing');
 }
 window.addEventListener('beforeunload',event=>{
- if(dirty($('#recipe-form'))||settingsDirty($('#book-settings'))){event.preventDefault();event.returnValue=true;}
+ if(dirty($('#recipe-form'))||unsaved()||isSaving()){event.preventDefault();event.returnValue=true;}
 });
 function selectEntry(importing){
  $('.import-box').hidden=!importing;
@@ -341,7 +344,7 @@ async function showOriginal(form,r){
  };
  const retry=async replacement=>{
   if(form.saving||form.reading||!confirm('Replace the fields in this draft with a new reading? Your changes to these fields will be lost.'))return;
-  if(api.onlineRecipeReader&&!confirm(readingNotice)){status.textContent='Your draft is unchanged.';return;}
+  if(api.onlineRecipeReader&&!confirm((await import('./recipe-entry.js')).readingNotice)){status.textContent='Your draft is unchanged.';return;}
   const before=editorState(form),controller=form.reading=new AbortController();
   const actions=aside.querySelectorAll('button:not([data-action=view-original])');
   actions.forEach(button=>button.disabled=true);
@@ -462,7 +465,7 @@ async function saveEditor(f,publish){
    throw Error('This recipe changed while you were editing. Reopen the latest version.');
   if(old?.status==='published'&&(!publish||destination.id!==old.cookbook_id))throw Error('This published recipe cannot be moved.');
   if(!f.isConnected)return;
-  const saved=await saveWithMedia(f,row,old,me.id,publish);
+  const saved=await saving(async()=>(await import('./editor-media.js')).saveWithMedia(f,row,old,me.id,publish));
   f.snapshot=null;editingDraft=null;
   localStorage.setItem('hth-writable-'+me.id,destination.id);
   if(!publish){
@@ -583,7 +586,16 @@ async function performImport(kind,local=false){
   form.reading=null;form.saving=false;stop.hidden=true;
  }
 }
-async function groceriesPage(){clearInterval(poll);if(!book){go('#book');return;}const rows=(await api.select('groceries',{cookbook_id:book.id})).sort((a,b)=>a.created_at.localeCompare(b.created_at));shell(`<h1>Groceries</h1><p>${e(book.name)}</p><p id="grocery-count">${rows.filter(x=>x.checked).length} of ${rows.length} in the bag</p><p class="hint">Matching ingredients merge across recipes. Different preparation notes and incompatible measures stay separate.</p><div class="grocery-list">${aisles.map(aisle=>{const group=rows.filter(r=>(r.aisle||aisleFor(r.ingredient?.ingredient||r.text))===aisle);return group.length?`<section class="grocery-aisle"><h2>${e(aisle)}</h2>${group.map(r=>`<div class="grocery-row"><label class="grocery-item"><input class="checkbox" type="checkbox" data-grocery="${r.id}" ${r.checked?'checked':''} ${canEdit()?'':'disabled'}><span>${e(ingredientDisplay(r.ingredient||r.text,1,prefs))}</span></label>${canEdit()?`<label class="aisle-picker"><span class="sr-only">Aisle for ${e(r.ingredient?.ingredient||r.text)}</span><select class="select" data-aisle="${r.id}">${aisles.map(a=>`<option ${a===aisle?'selected':''}>${e(a)}</option>`).join('')}</select></label><button class="btn btn-ghost" data-action="delete-grocery" data-id="${r.id}" aria-label="Remove ${e(r.text)}">${icon('trash')}</button>`:''}</div>`).join('')}</section>`:'';}).join('')||'<p>Add ingredients from a recipe or start your list below.</p>'}</div>${canEdit()?`<form id="grocery-form" class="add-item">${field('Add an item','text','','text','required maxlength="500" placeholder="250 g butter"')}<button class="btn btn-primary">${icon('plus')}Add</button></form><div class="form-actions">${action('Combine duplicates','combine-groceries','','btn-outline')}${action('Clear purchased items','clear-groceries','','btn-outline')}</div>`:''}`,'groceries');poll=setInterval(()=>{if(!document.hidden&&!$('#grocery-form input')?.value&&!document.activeElement?.closest('.grocery-row'))routePage().catch(()=>{});},15000);}
+let shopping;
+function stopShopping(){shopping?.dispose();shopping=null;}
+async function groceriesPage(){
+ if(!book){go('#book');return;}
+ const version=libraryVersion;
+ const {groceryList}=await import('./grocery-list.js');
+ if(version!==libraryVersion)return;
+ shopping=groceryList({book,editable:canEdit(),prefs,field,action,shell,notice,problem,saving});
+ await shopping.ready;
+}
 async function adminPage(){
  if(!await api.isAdmin(me.id)){go('#profile');return;}
  const names=await api.categoryNames();
@@ -595,7 +607,7 @@ async function adminPage(){
   if(data.length<100)break;
  }
  if(location.hash!=='#admin')return;
- shell(`<a class="btn btn-outline" href="#profile">${icon('back')}Your profile</a>
+ shell(`<a class="btn btn-outline" href="#profile">${icon('back')}My profile</a>
   <h1>Admin</h1><h2>Recipe categories</h2>
   <p>These categories are available in every cookbook. New categories appear at the end of the list.</p>
   <ol class="category-list">${names.map(name=>`<li>${e(name)}</li>`).join('')}</ol>
@@ -613,9 +625,24 @@ async function adminPage(){
   </details>`).join('')||'<p>No published recipes yet.</p>'}</section>`);
 }
 async function profilePage(){
- const admin=await api.isAdmin(me.id);
- shell(`<div class="section-title"><h1>Your profile</h1><a class="btn btn-outline" href="#my-recipes">${icon('drafts')}My recipes</a>${admin?`<a class="btn btn-outline" href="#admin">${icon('admin')}Admin</a>`:''}</div><div class="byline">${await avatar(profile)}<p>${e(personLabel(profile))}</p></div><form id="profile-form"><h2>Your details</h2>${field('Your name','name',profile.name,'text','required maxlength="80"')}${field('City or town','city',profile.city,'text','maxlength="100"')}<label class="field">Country<select class="select" name="country" aria-label="Country"><option value="">Choose a country</option>${Intl.supportedValuesOf?countryOptions():''}</select></label><p class="hint">Your name and location appear beside recipes and comments, for example Erick — Indaiatuba 🇧🇷.</p>${field('Your photo','avatar','','file','accept="image/jpeg,image/png,image/webp"')}<section class="panel preferences-panel"><h2>Choose your preferred measurements</h2><details class="preference-help"><summary>About your measurement preferences</summary><p>Switch between metric measurements (grams and milliliters) and everyday kitchen measurements (cups and spoons). Ingredient quantities, grocery lists and printed recipes will reflect your preference. Conversions are approximate.</p></details><label class="field">Ingredients<select class="select" name="measurements" aria-label="Ingredients"><option value="metric" ${prefs.measurements==='metric'?'selected':''}>Grams &amp; mL</option><option value="kitchen" ${prefs.measurements==='kitchen'?'selected':''}>Cups &amp; spoons</option></select></label><label class="field">Oven temperature<select class="select" name="temperature" aria-label="Oven temperature"><option value="c" ${prefs.temperature==='c'?'selected':''}>°C</option><option value="f" ${prefs.temperature==='f'?'selected':''}>°F</option></select></label><p class="hint">Weights convert to cups only when an ingredient equivalent is available. A cup is 250 mL; a tablespoon is 15 mL.</p></section><div class="profile-save"><button class="btn btn-primary wide">${icon('save')}Save profile</button></div></form><section class="panel account-panel"><h2>Your account</h2>${api.connected?action('Sign out','signout','','btn-outline'):'<p>You’re reviewing locally as Erick. Your data stays on this device.</p>'}${action('Make cookbook PDF','pdf-export','','btn-outline')}<a class="btn btn-outline" href="#offline">${icon('offline')}Manage device copies</a>${action('Download cookbook recipes','export','','btn-outline')}${api.connected?'<p>Account deletion is handled through the project owner during the local pilot.</p>':''}</section>`,'profile');$('[name=country]').value=profile.country||'';}
-function countryOptions(){const names=new Intl.DisplayNames([appLocale],{type:'region'});const codes=[];for(let a=65;a<=90;a++)for(let b=65;b<=90;b++){const c=String.fromCharCode(a,b);let n;try{n=names.of(c);}catch{continue;}if(n!==c&&!['EU','UN','XA','XB','ZZ'].includes(c))codes.push([c,n]);}return codes.sort((a,b)=>a[1].localeCompare(b[1],appLocale)).map(([c,n])=>`<option value="${c}">${e(n)}</option>`).join('');}
+ const version=libraryVersion,active=()=>version===libraryVersion;
+ shell('<p role="status">Opening your profile…</p>','profile');
+ try{
+  const {profileView}=await import('./profile.js');
+  if(!active())return;
+  await profileView({shell,profile,me,admin:appAdmin,prefs,action,notice,problem,saving,active,update(){
+   const link=$('.profile-link');
+   link.textContent=initials(profile.name);showPortrait(link,profile);
+  }});
+ }catch{
+  if(active())shell(`<h1>My profile</h1><p role="alert">We couldn’t load your profile. Check your connection and try again.</p>${action('Try again','retry')}`,'profile');
+ }
+}
+async function canAbandon(){
+ if(!unsaved())return true;
+ if(isSaving())return false;
+ return confirmChange('Discard your changes?','Your unsaved changes will be lost.','Discard changes','Keep editing');
+}
 function unavailable(section){
  closeFeatureDialog();
  shell(`<h1>Cookbook unavailable</h1><p role="alert">${section==='settings'?'Only the owner can open cookbook settings.':'You no longer have access to this cookbook.'}</p>
@@ -665,9 +692,10 @@ async function routePage(loaded=false){
  try{await showPage(loaded);}finally{clearTimeout(delay);indicator.remove();}
 }
 async function showPage(loaded){
+ stopShopping();
  stopAccessWatch();
  $('#book-settings')?.dispose?.();
- stopCategoryUpdates();libraryVersion++;clearPressed();closeFeatureDialog();document.querySelectorAll('#recipe-attachments,#editor-attachments,.review-original').forEach(el=>el.dispose?.());offlineURLs.splice(0).forEach(url=>URL.revokeObjectURL(url));clearInterval(poll);await releaseWake();let [route,id,token]=location.hash.slice(1).split('?')[0].split('/');if(!route)route='book';if(route!=='recipe')document.title=({book:'Cookbooks',edit:'Add recipe',drafts:'My recipes','my-recipes':'My recipes',profile:'Your profile',admin:'Admin',people:'Our people',groceries:'Groceries'}[route]||'Cookbook')+' · Heart to Home';if(route==='offline'){if(!me){profile=await offline.offlineIdentity();if(profile){me={id:profile.id};prefs={measurements:profile.measurements||'metric',temperature:profile.temperature||'c'};}}await offlinePage(id);return;}if(offlineMode||!navigator.onLine){await offlinePage();return;}if(route==='invite'){localStorage.setItem('hth-pending-invite',id);if(!me){authPage();return;}try{go(await joinBook(id));}catch(err){localStorage.removeItem('hth-pending-invite');problem(friendly(err));go('#book');}return;}if(route==='shared'){await sharedPage(token||id);return;}if(!me){if(api.connected&&await api.user()){await boot();return;}authPage();return;}if(route==='recovery'){shell(`<h1>A fresh start.</h1><form id="password-form">${passwordField('New password','new-password')}<button class="btn btn-primary">${icon('save')}Save password</button></form>`);return;}
+ stopCategoryUpdates();libraryVersion++;clearPressed();closeFeatureDialog();document.querySelectorAll('#recipe-attachments,#editor-attachments,.review-original').forEach(el=>el.dispose?.());offlineURLs.splice(0).forEach(url=>URL.revokeObjectURL(url));clearInterval(poll);await releaseWake();let [route,id,token]=location.hash.slice(1).split('?')[0].split('/');if(!route)route='book';if(route!=='recipe')document.title=({book:'Cookbooks',edit:'Add recipe',drafts:'My recipes','my-recipes':'My recipes',profile:'My profile',admin:'Admin',people:'Our people',groceries:'Groceries'}[route]||'Cookbook')+' · Heart to Home';if(route==='offline'){if(!me){profile=await offline.offlineIdentity();if(profile){me={id:profile.id};prefs={measurements:profile.measurements||'metric',temperature:profile.temperature||'c'};}}await offlinePage(id);return;}if(offlineMode||!navigator.onLine){await offlinePage();return;}if(route==='invite'){localStorage.setItem('hth-pending-invite',id);if(!me){authPage();return;}try{go(await joinBook(id));}catch(err){localStorage.removeItem('hth-pending-invite');problem(friendly(err));go('#book');}return;}if(route==='shared'){await sharedPage(token||id);return;}if(!me){if(api.connected&&await api.user()){await boot();return;}authPage();return;}if(route==='recovery'){shell(`<h1>A fresh start.</h1><form id="password-form">${passwordField('New password','new-password')}<button class="btn btn-primary">${icon('save')}Save password</button></form>`);return;}
  if(route==='people'||route==='settings'){
   if(id)history.replaceState(null,'','#book/'+encodeURIComponent(id)+'/'+route);
   else{history.replaceState(null,'','#book');notice('Open a cookbook to find its people and settings.','info');}
@@ -683,6 +711,8 @@ async function showPage(loaded){
    if(!book||book.id!==id||!['people','settings'].includes(token)||token==='settings'&&book.owner_id!==me.id){
     return unavailable(token);
    }
+   const {directory,peoplePage,settingsPage}=await import('./people.js');
+   if(hash!==location.hash)return;
    const people=directory(book,roster,members,recipes);
    if(!people.some(p=>p.id===me.id)||!people.some(p=>p.id===book.owner_id))return unavailable(token);
    let updateMembers;
@@ -701,6 +731,8 @@ async function showPage(loaded){
   const version=libraryVersion,active=()=>version===libraryVersion;
   shell('<p role="status">Opening your recipes…</p>','my-recipes');
   try{
+   const {myRecipes}=await import('./my-recipes.js');
+   if(!active())return;
    await myRecipes({shell,user:me.id,notice,problem,active,onOpen:(recipe,href)=>{returnView={recipe,href};}});
   }catch{if(active())shell(`<h1>My recipes</h1><p role="alert">We couldn’t load your recipes. Please try again.</p>${action('Retry','retry')}`,'my-recipes');}
  }else if(route==='review')await editPage(id,true);else if(route==='recipe')await recipePage(id);else if(route==='edit')await editPage(id);else if(route==='groceries')await groceriesPage();else if(route==='profile')await profilePage();else return bookPage(route==='book'?id:null);window.scrollTo(0,0);}
@@ -711,7 +743,7 @@ async function doAction(name,button){switch(name){
 case 'quantity-up':case 'quantity-down':{const input=button.closest('.quantity-control').querySelector('input');const direction=name==='quantity-up'?1:-1;if(input.type==='number'){if(!input.value)input.value='0';if(direction>0)input.stepUp();else input.stepDown();}else{const value=quantity(input.value||'0');if(!Number.isFinite(value))throw Error('Enter a number or fraction before adjusting the amount.');const unit=button.closest('.ingredient-editor-row').querySelector('[data-part=unit]').value;const increment=['cup','tbsp','tsp'].includes(unit)||value%1!==0 ? .25 : 1;input.value=String(Math.max(0,Math.round((value+direction*increment)*100)/100));}input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));break;}
 case 'retry':return boot();case 'login':case 'signup':case 'reset':return authPage(name);
 case 'google':{const {error}=await api.client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}});if(error)throw error;break;}
-case 'signout':offlineGeneration++;await offline.clearOffline();await api.client.auth.signOut();me=null;current=null;roster=[];recipes=[];authPage();break;
+case 'signout':if(!await canAbandon())break;offlineGeneration++;await offline.lockOffline();await api.client.auth.signOut();me=null;current=null;roster=[];recipes=[];authPage();break;
 case 'less':case 'more':amount=Math.max(.25,Math.min(1000,amount+(name==='more'?1:-1)));renderIngredients();break;
 case 'cook':step=0;cookingStep();$('#cook-dialog').showModal();$('#cook-dialog').onclose=()=>{releaseWake();$('[data-action=cook]').focus();};await keepAwake();break;
 case 'close-cook':$('#cook-dialog').close();break;
@@ -719,7 +751,7 @@ case 'previous':if(step>0)step--;cookingStep();break;
 case 'next':if(step===current.steps.length-1){$('#cook-dialog').close();notice('Made with love. Enjoy!');}else{step++;cookingStep();}break;
 case 'print':window.print();break;
 case 'favourite':{const exists=fav.some(f=>f.recipe_id===current.id);if(exists)await api.remove('favourites',{user_id:me.id,recipe_id:current.id});else await api.put('favourites',{user_id:me.id,recipe_id:current.id});fav=await api.select('favourites',{user_id:me.id});button.innerHTML=icon('favourite')+(exists?'Save':'Saved');button.setAttribute('aria-label',exists?'Save favorite':'Remove favorite');button.setAttribute('aria-pressed',String(!exists));notice(exists?'Favorite removed.':'Favorite saved.');break;}
-case 'add-groceries':{const items=[];const selected=[...$('#ingredient-list').querySelectorAll('input')];for(let i=0;i<current.ingredients.length;i++)if(!selected[i].checked)items.push(scaleIngredient(current.ingredients[i],current.servings?amount/current.servings:1));await api.addGroceries(book.id,items);notice('Added to groceries.');go('#groceries');break;}
+case 'add-groceries':{const items=[];const selected=[...$('#ingredient-list').querySelectorAll('input')];for(let i=0;i<current.ingredients.length;i++)if(!selected[i].checked)items.push(scaleIngredient(current.ingredients[i],current.servings?amount/current.servings:1));await saving(()=>api.addGroceries(book.id,items));notice('Added to groceries.');go('#groceries');break;}
 case 'remove-comment':await api.remove('comments',{id:button.dataset.id,author_id:me.id});await comments();notice('Comment removed.');break;
 case 'admin-delete':{
  const label=button.closest('details').querySelector('summary').textContent;
@@ -740,10 +772,10 @@ case 'remove-section':{
  $('[data-action=add-section]').focus();break;
 }
 case 'reorder-steps':{const {reorderSteps}=await import('./steps.js');await reorderSteps($('[name=steps]'));break;}
-case 'combine-groceries':await api.addGroceries(book.id,[],true);await groceriesPage();notice('Matching items combined.');break;
+case 'combine-groceries':await shopping.combine();break;
 case 'save-offline':await cacheCurrentRecipe(button);break;
 case 'remove-offline':if(!confirm('Remove this recipe and its original files from this device?'))break;await offline.removeOffline(me.id,current.id);go('#offline');notice('Device copy removed.');break;
-case 'clear-offline':if(confirm('Remove all downloaded recipes and original files from this device?')){offlineGeneration++;await offline.clearOffline();offlineMode=false;offlineSnapshot=null;offlineRows=[];if(!navigator.onLine){me=null;authPage();}else await boot();}break;
+case 'clear-offline':if(confirm('Remove your downloaded recipes and original files from this device?')){offlineGeneration++;await offline.clearOffline(me.id);offlineMode=false;offlineSnapshot=null;offlineRows=[];if(!navigator.onLine){me=null;authPage();}else await boot();}break;
 case 'reconnect':
  history.replaceState(null,'',book?'#book/'+book.id:'#book');
  root.replaceChildren(splash);
@@ -756,7 +788,7 @@ case 'retry-import':return button.closest('aside').retry();
 case 'replace-import':(button.closest('aside')?.querySelector('input')||$('#recipe-import-file')).click();break;
 case 'crop-import':{
  const form=$('#recipe-form'),file=await form.upload;
- if(file)await cropAttachment({mime:file.type},file,async blob=>{
+ if(file)await (await import('./attachments.js')).cropAttachment({mime:file.type},file,async blob=>{
   const photo=new File([blob],'recipe.jpg',{type:'image/jpeg'});
   form.scanFile||=form.workerFile;form.upload=Promise.resolve(photo);form.workerFile=photo;if($('#photo-consent'))$('#photo-consent').checked=false;$('#file-preview img').src=offlineURL(photo);
  },true);
@@ -792,8 +824,8 @@ case 'delete-draft':{
 case 'import-file':await performImport('file');break;
 case 'import-paste':await performImport('paste');break;
 case 'draft':await saveEditor($('#recipe-form'),false);break;
-case 'delete-grocery':await api.remove('groceries',{id:button.dataset.id});await groceriesPage();notice('Item removed.');break;
-case 'clear-groceries':if(confirm('Remove purchased items from this list?')){const rows=await api.select('groceries',{cookbook_id:book.id,checked:true});for(const r of rows)await api.remove('groceries',{id:r.id});await groceriesPage();notice('Purchased items removed.');}break;
+case 'delete-grocery':await shopping.remove(button.dataset.id);break;
+case 'clear-groceries':if(confirm('Remove purchased items from this list?'))await shopping.clear();break;
 case 'leave-book':{
  const target=book;
  if(!target||target.owner_id===me.id||location.hash.split('?')[0]!=='#book/'+target.id)break;
@@ -825,7 +857,7 @@ case 'import-collection':{
 }
 case 'export':{
  const target=book;
- if(!target)throw Error('Open a cookbook to download its recipes.');
+ if(!target||location.hash.split('?')[0].split('/').slice(0,2).join('/')!=='#book/'+target.id)throw Error('Open a cookbook to download its recipes.');
  if(button.closest('.settings')&&(target.owner_id!==me.id||location.hash!=='#book/'+target.id+'/settings'))return;
  const items=await api.select('recipes',{cookbook_id:target.id,status:'published'});
  if(!button.isConnected||!(await api.select('cookbooks',{id:target.id})).length)throw Error('This cookbook is no longer available.');
@@ -851,54 +883,52 @@ case 'new-book':case 'book-settings':{
  if(updating&&book.owner_id!==me.id)throw Error('Only the Owner can change cookbook settings.');
  const name=d.name.trim(),description=d.description.trim();
  if(!name||name.length>60)throw Error('Enter a cookbook name up to 60 characters.');
- const file=await coverFile(f.elements.cover.files[0]);
- if(!f.isConnected)return;
  const id=updating?target.id:crypto.randomUUID();
- let cover_path=d.remove_cover||!updating?null:target.cover_path;
- // Storage requires an existing cookbook, so a new cover follows creation.
- if(!updating)await api.put('cookbooks',{id,name,description,owner_id:me.id});
- if(file){
-  try{cover_path=await api.uploadCover(file,id);}
-  catch(error){if(updating)throw error;go('#book/'+id);problem('Cookbook created. Add the cover again in Settings.');break;}
- }
- try{
-  if(updating||file)await api.put('cookbooks',{id,name,description,cover_path},true);
- }catch(error){
-  if(file)await api.removeCover(id,cover_path);
-  if(updating)throw error;
-  go('#book/'+id);problem('Cookbook created. Add the cover again in Settings.');break;
- }
- if(updating&&target.cover_path!==cover_path)await api.removeCover(id,target.cover_path);
+ await saving(async()=>{
+  const file=await coverFile(f.elements.cover.files[0]);
+  if(!f.isConnected)return;
+  let cover_path=d.remove_cover||!updating?null:target.cover_path;
+  // Storage requires an existing cookbook, so a new cover follows creation.
+  if(!updating)await api.put('cookbooks',{id,name,description,owner_id:me.id});
+  let uploaded;
+  try{
+   if(file)cover_path=uploaded=await api.uploadCover(file,id);
+   if(updating||file)await api.put('cookbooks',{id,name,description,cover_path},true);
+  }catch(error){
+   if(uploaded)await api.removeCover(id,uploaded);
+   if(updating)throw error;
+   f.saved=true;go('#book/'+id);
+   throw Error('Cookbook created. Add the cover again in Settings.');
+  }
+  if(updating&&target.cover_path!==cover_path)await api.removeCover(id,target.cover_path);
+ });
  if(!f.isConnected)return;
  f.saved=true;
  go('#book/'+id);notice(updating?'Cookbook updated.':'Cookbook created.');break;
 }
 case 'recipe-form':await saveEditor(f,true);break;
-case 'comment-form':await api.put('comments',{recipe_id:current.id,author_id:me.id,body:d.body.trim()});f.reset();await comments();notice('Comment posted.');break;
-case 'grocery-form':await api.addGroceries(book.id,[d.text.trim()]);await groceriesPage();notice('Item added.');break;
+case 'comment-form':await saving(()=>api.put('comments',{recipe_id:current.id,author_id:me.id,body:d.body.trim()}));if(f.elements.body.value===d.body)f.reset();await comments();notice('Comment posted.');break;
+case 'grocery-form':await shopping.add(f,d.text);break;
 case 'category-form':{
  const {error}=await api.client.rpc('add_recipe_category',{category_name:d.category});
  if(error)throw error;
  if(f.isConnected){await adminPage();$('#category-form input')?.focus();notice('Category added.');}
  break;
 }
-case 'profile-form':{const avatarFile=f.elements.avatar.files[0];const avatar_path=avatarFile?await api.upload(avatarFile,me.id,'avatars'):profile.avatar_path;profile=await api.put('profiles',{id:me.id,name:d.name.trim(),city:d.city.trim(),country:d.country,measurements:d.measurements,temperature:d.temperature,avatar_path:avatar_path||null},true);prefs={measurements:profile.measurements,temperature:profile.temperature};await offline.rememberIdentity(profile);await loadBook();await profilePage();notice('Profile saved.');break;}
+
 }}catch(err){problem(friendly(err));}finally{if(submit){submit.disabled=false;submit.removeAttribute('aria-busy');}}});
 root.addEventListener('change',async ev=>{try{
- if(ev.target.name==='recipe-measurements'){recipeMeasurements=ev.target.value;renderIngredients();}if(ev.target.dataset.aisle){await api.put('groceries',{id:ev.target.dataset.aisle,aisle:ev.target.value},true);await groceriesPage();notice('Aisle updated.');}if(ev.target.dataset.grocery){const input=ev.target;input.disabled=true;try{await api.put('groceries',{id:input.dataset.grocery,checked:input.checked},true);const boxes=[...document.querySelectorAll('[data-grocery]')];$('#grocery-count').textContent=boxes.filter(x=>x.checked).length+' of '+boxes.length+' in the bag';notice('Grocery list updated.');}catch(err){input.checked=!input.checked;throw err;}finally{input.disabled=false;}}}catch(err){problem(friendly(err));}});
+ if(ev.target.name==='recipe-measurements'){recipeMeasurements=ev.target.value;renderIngredients();}}catch(err){problem(friendly(err));}});
 root.addEventListener('click',event=>{
  const menu=$('.book-more[open]');
  if(menu&&!menu.contains(event.target))menu.open=false;
  if(event.target.closest('a[href="#book"]')&&location.hash==='#book'){
-  event.preventDefault();go('#book');
+  event.preventDefault();if(!unsaved())go('#book');
  }
 });
-window.addEventListener('hashchange',async()=>{
- const settings=$('#book-settings');
- if(settings&&settings.route!==location.hash&&settingsDirty(settings)){
-  if(settings.querySelector('[aria-busy=true]')||!await confirmChange('Discard cookbook changes?','Your unsaved cookbook details will be lost.','Discard changes','Keep editing')){
-   history.replaceState(null,'',settings.route);return;
-  }
+window.addEventListener('hashchange',async event=>{
+ if(!await canAbandon()){
+  history.replaceState(null,'',event.oldURL);return;
  }
  const f=$('#recipe-form');
  if(f?.route&&f.route!==location.hash){
@@ -910,13 +940,13 @@ window.addEventListener('hashchange',async()=>{
  return routePage().catch(err=>{shell(`<h1>Recipe unavailable.</h1><p role="alert">${e(friendly(err))}</p><a class="btn btn-primary" href="#book">${icon('back')}Back to cookbooks</a>`);});});
 window.addEventListener('online',()=>{if($('#connection'))$('#connection').hidden=true;});window.addEventListener('offline',()=>{if($('#connection'))$('#connection').hidden=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseWake();else if($('#cook-dialog')?.open)keepAwake();});
-if(api.client){api.client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')setTimeout(()=>go('#recovery'),0);else if(event==='SIGNED_IN'&&me&&session?.user?.id!==me.id){offlineGeneration++;setTimeout(()=>offline.clearOffline().then(()=>boot()).catch(err=>problem(friendly(err))),0);}else if(event==='SIGNED_OUT'){offlineGeneration++;me=null;offlineMode=false;offlineSnapshot=null;closeFeatureDialog();offline.clearOffline().catch(()=>{});clearInterval(poll);authPage();}});}
+if(api.client){api.client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')setTimeout(()=>go('#recovery'),0);else if(event==='SIGNED_IN'&&me&&session?.user?.id!==me.id){offlineGeneration++;setTimeout(()=>offline.lockOffline().then(()=>boot()).catch(err=>problem(friendly(err))),0);}else if(event==='SIGNED_OUT'){offlineGeneration++;me=null;offlineMode=false;offlineSnapshot=null;closeFeatureDialog();offline.lockOffline().catch(()=>{});clearInterval(poll);authPage();}});}
 if(location.hash.startsWith('#invite/'))localStorage.setItem('hth-pending-invite',location.hash.split('/')[1]);
 if('serviceWorker'in navigator&&import.meta.env.PROD){
  // A fully cached upgrade reloads existing clients onto its matching assets.
  if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{
-  const dirty=[...root.querySelectorAll('form input,form textarea,form select')].some(el=>el.type==='file'?el.files.length:el.type==='checkbox'||el.type==='radio'?el.checked!==el.defaultChecked:el.tagName==='SELECT'?[...el.options].some(option=>option.selected!==option.defaultSelected):el.value!==el.defaultValue);
-  if(dirty)notice('An app update is ready. Save your changes, then reopen the app.','info');else location.reload();
+  const hasChanges=isSaving()||unsaved()||dirty($('#recipe-form'))||[...root.querySelectorAll('form input,form textarea,form select')].some(el=>el.type==='file'?el.files.length:el.type==='checkbox'||el.type==='radio'?el.checked!==el.defaultChecked:el.tagName==='SELECT'?[...el.options].some(option=>option.selected!==option.defaultSelected):el.value!==el.defaultValue);
+  if(hasChanges)notice('An app update is ready. Save your changes, then reopen the app.','info');else location.reload();
  },{once:true});
  navigator.serviceWorker.register(base+'sw.js',{updateViaCache:'none'}).catch(()=>notice('Home-screen offline support could not be enabled.','warning'));
 }
@@ -937,12 +967,13 @@ window.addEventListener('beforeprint',()=>{printDetails=[...document.querySelect
 window.addEventListener('afterprint',()=>{printDetails.forEach(({el,open})=>el.open=open);printDetails=[];});
 
 function offlineURL(blob){const url=URL.createObjectURL(blob);offlineURLs.push(url);return url;}
-async function cacheCurrentRecipe(button){const owner=me.id,generation=offlineGeneration,r=structuredClone(current),savedBook=structuredClone(book),savedAuthor=structuredClone(member(r.author_id)),savedProfile=structuredClone(profile);button.textContent='Saving device copy…';try{if(import.meta.env.PROD){if(!('serviceWorker'in navigator))throw Error('Offline saving is unavailable in this browser.');await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('The offline app is still downloading. Keep this page open and try again.')),15000))]);}const source=await api.photo(r.photo_path),cover=source?await fetchBlob(source):null,attachments=[];for(const row of await api.select('recipe_attachments',{recipe_id:r.id})){attachments.push({...row,original_blob:await api.attachmentBlob(row),edited_blob:row.edited_path?await api.attachmentBlob(row,true):null});}if(me?.id!==owner||generation!==offlineGeneration)throw Error('Device saving canceled because the account changed.');await offline.rememberIdentity(savedProfile);if(me?.id!==owner||generation!==offlineGeneration)throw Error('Device saving canceled because the account changed.');await offline.saveOffline(owner,r,savedBook,savedAuthor,cover,attachments);button.innerHTML=icon('check')+'Saved offline';notice('Recipe and original files saved on this device. Open Saved offline to use them.');}catch(err){button.innerHTML=icon('save-offline')+'Save offline';throw err;}}
+async function cacheCurrentRecipe(button){const owner=me.id,generation=offlineGeneration,r=structuredClone(current),savedBook=structuredClone(book),savedAuthor=structuredClone(member(r.author_id)),savedProfile=structuredClone(profile);button.textContent='Saving device copy…';try{if(import.meta.env.PROD){if(!('serviceWorker'in navigator))throw Error('Offline saving is unavailable in this browser.');await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('The offline app is still downloading. Keep this page open and try again.')),15000))]);await offline.preparePrint();}const source=await api.photo(r.photo_path),cover=source?await fetchBlob(source):null,attachments=[];for(const row of await api.select('recipe_attachments',{recipe_id:r.id})){attachments.push({...row,original_blob:await api.attachmentBlob(row),edited_blob:row.edited_path?await api.attachmentBlob(row,true):null});}if(me?.id!==owner||generation!==offlineGeneration)throw Error('Device saving canceled because the account changed.');await offline.rememberIdentity(savedProfile);if(me?.id!==owner||generation!==offlineGeneration)throw Error('Device saving canceled because the account changed.');await offline.saveOffline(owner,r,savedBook,savedAuthor,cover,attachments);button.innerHTML=icon('check')+'Saved offline';notice('Recipe and original files saved on this device. Open Saved offline to use them.');}catch(err){button.innerHTML=icon('save-offline')+'Save offline';throw err;}}
 
 async function fetchBlob(url){const response=await fetch(url);if(!response.ok)throw Error('A recipe photo or original could not be downloaded. Try again.');return response.blob();}
-async function offlinePage(slug){clearInterval(poll);if(navigator.onLine&&api.connected&&me){try{await offline.pruneOffline(me.id,(await api.select('recipes',{status:'published'})).map(r=>r.id));}catch{notice('Access could not be refreshed. Showing device copies.','warning');}}offlineRows=me?(await offline.listOffline(me.id)).map(row=>({...row,recipe:decodeRecipeText(row.recipe)})):[];offlineMode=true;offlineSnapshot=slug?offlineRows.find(x=>recipeSlug(x.recipe)===slug||x.recipe.id===slug):null;if(slug&&!offlineSnapshot){notice('This recipe has not been saved on this device.','info');}if(offlineSnapshot){book=offlineSnapshot.book;roster=[{...offlineSnapshot.author,avatar_path:null}];await recipePage(slug);return;}shell(`<h1>Recipes to take along.</h1><p>Device copies for reading, cooking and printing without a connection.</p><p class="hint">These private copies stay on this device until you remove them or sign out. Reconnect regularly to refresh access. Signing out removes every device copy.</p><div class="form-actions">${navigator.onLine?action('Back to shared cookbook','reconnect','','btn-outline'):''}${offlineRows.length?action('Make cookbook PDF','pdf-export','','btn-outline')+action('Clear device copies','clear-offline','','btn-outline danger'):''}</div><div class="offline-library">${offlineRows.map(row=>`<article class="draft-card"><small>${e(row.book.name)}</small><h2>${e(row.recipe.title)}</h2><p>Saved ${e(new Date(row.saved_at).toLocaleDateString(appLocale))}</p><a class="btn btn-primary" href="#offline/${recipeSlug(row.recipe)}">${icon('book')}Open saved recipe</a></article>`).join('')||'<p>No recipes saved here yet. Open a recipe while connected and choose Save offline.</p>'}</div>`,'offline');}
+async function offlinePage(slug){clearInterval(poll);if(navigator.onLine&&api.connected&&me){try{await offline.pruneOffline(me.id,(await api.select('recipes',{status:'published'})).map(r=>r.id));}catch{notice('Access could not be refreshed. Showing device copies.','warning');}}offlineRows=me?(await offline.listOffline(me.id)).map(row=>({...row,recipe:decodeRecipeText(row.recipe)})):[];offlineMode=true;offlineSnapshot=slug?offlineRows.find(x=>recipeSlug(x.recipe)===slug||x.recipe.id===slug):null;if(slug&&!offlineSnapshot){notice('This recipe has not been saved on this device.','info');}if(offlineSnapshot){book=offlineSnapshot.book;roster=[{...offlineSnapshot.author,avatar_path:null}];await recipePage(slug);return;}shell(`<h1>Recipes to take along.</h1><p>Device copies for reading, cooking and printing without a connection.</p><p class="hint">Signing out hides your saved recipes until you sign in again. On a shared device, clear your copies before signing out. Reconnect regularly to refresh access.</p><div class="form-actions">${navigator.onLine?action('Back to shared cookbook','reconnect','','btn-outline'):''}${offlineRows.length?action('Make cookbook PDF','pdf-export','','btn-outline')+action('Clear device copies','clear-offline','','btn-outline danger'):''}</div><div class="offline-library">${offlineRows.map(row=>`<article class="draft-card"><small>${e(row.book.name)}</small><h2>${e(row.recipe.title)}</h2><p>Saved ${e(new Date(row.saved_at).toLocaleDateString(appLocale))}</p><a class="btn btn-primary" href="#offline/${recipeSlug(row.recipe)}">${icon('book')}Open saved recipe</a></article>`).join('')||'<p>No recipes saved here yet. Open a recipe while connected and choose Save offline.</p>'}</div>`,'offline');}
 async function makeCookbookPDF(){
  const target=book,version=libraryVersion;
+ if(!offlineMode&&(!target||location.hash.split('?')[0]!=='#book/'+target.id))throw Error('Open a cookbook to make its PDF.');
  const {exportCookbook,jpegPhoto}=await import('./cookbook-pdf.js');
  const list=offlineMode?offlineRows.map(row=>row.recipe):await api.select('recipes',{cookbook_id:target.id,status:'published'});
  if(!offlineMode&&!(await api.select('cookbooks',{id:target.id})).length)throw Error('This cookbook is no longer available.');

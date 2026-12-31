@@ -70,7 +70,7 @@ for(const method of ['manual','link','paste-text','paste-json','pdf','png','jpg'
     await typeRecipe(page,c);await verifyPublished(page,c,book);
     if(method==='copy'){await page.getByRole('button',{name:'Copy recipe',exact:true}).click();await verifyPublished(page,{...c,title:c.title+' (copy)'},book);}
     if(method==='cookbook-json'){
-     await page.getByRole('link',{name:'Your profile',exact:true}).click();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download cookbook recipes',exact:true}).click();const download=await promise;const exported=fs.readFileSync(await download.path(),'utf8');
+     await page.goto('/#book/'+book.id);await page.getByLabel('Cookbook options').click();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download cookbook recipes',exact:true}).click();const download=await promise;const exported=fs.readFileSync(await download.path(),'utf8');
      const original=(await ok(author.from('recipes').select().eq('cookbook_id',book.id)))[0];await ok(author.from('recipes').delete().eq('id',original.id));
      await page.goto('/#book/'+book.id+'/settings');await page.getByRole('button',{name:'Cookbook files'}).click();
      await page.getByText('Import saved recipes',{exact:true}).click();
@@ -401,6 +401,15 @@ test('editor saves incomplete drafts, respects permissions and shares originals 
   expect(origin.private_source).toBe(true);
   photo=draft.photo_path;
   expect(photo).toContain('/dishes/');
+  expect(photo).toMatch(/full\.webp$/);
+  const thumb=await ok(author.storage.from('recipes').download(photo.replace('/full.','/thumb.')));
+  expect(thumb.type).toBe('image/webp');
+  expect(await page.evaluate(async bytes=>{
+   const image=await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+   return [image.width,image.height];
+  },[...new Uint8Array(await thumb.arrayBuffer())])).toEqual([312,400]);
+  const stored=await ok(author.storage.from('attachments').download(origin.original_path));
+  expect(Buffer.from(await stored.arrayBuffer()).equals(fs.readFileSync('e2e-backend/fixtures/recipe.pdf'))).toBe(true);
   await expect(page.locator('#photo-preview')).toBeVisible();
   await expect.poll(()=>page.locator('#photo-preview').evaluate(el=>el.naturalHeight)).toBe(1600);
   await observer.from('members').update({role:'editor'}).eq('user_id',authorUser.id).eq('cookbook_id',shared.id);
@@ -425,7 +434,7 @@ test('editor saves incomplete drafts, respects permissions and shares originals 
   await page.goto('/#book/'+shared.id);
   const card=page.locator('.recipe-card').filter({hasText:'Holiday toast'});
   await expect(card).toContainText('Recipe by Jean');
-  await expect.poll(()=>card.locator('img').evaluate(el=>el.naturalHeight)).toBe(480);
+  await expect.poll(()=>card.locator('img').evaluate(el=>el.naturalHeight)).toBe(400);
   expect(await ok(author.from('recipes').select().eq('cookbook_id',shared.id))).toHaveLength(1);
  }finally{
   if(origin)await author.storage.from('attachments').remove([origin.original_path]);

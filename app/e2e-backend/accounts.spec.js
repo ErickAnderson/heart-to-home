@@ -16,10 +16,10 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
  await page.getByRole('button',{name:'Add ingredient',exact:true}).click();
  await row(page,2,'oil','1','tbsp',', vegetable, peanut or canola');
  await page.getByLabel('Instructions',{exact:true}).fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Publish recipe',exact:true}).click();
- await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.locator('#ingredient-list')).toContainText('1 tbsp oil, vegetable, peanut or canola');
+ await expect(page).toHaveURL(/#recipe\/butter-biscuits$/);await expect(page.locator('#ingredient-list')).toContainText('15 ml oil, vegetable, peanut or canola');
  await page.reload();
- await expect(page.locator('#ingredient-list')).toContainText('1 tbsp oil, vegetable, peanut or canola');
- await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1/2 cup butter');await expect(page.locator('#ingredient-list')).toContainText('1/3 cup flour');
+ await expect(page.locator('#ingredient-list')).toContainText('15 ml oil, vegetable, peanut or canola');
+ await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1 tbsp oil, vegetable, peanut or canola');await expect(page.locator('#ingredient-list')).toContainText('1/2 cup butter');await expect(page.locator('#ingredient-list')).toContainText('1/3 cup flour');
  await page.getByLabel('Metric',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('40 g flour');
  await expect(page.locator('#ingredient-list')).toContainText('100 g butter softened');
  await expect(page.locator('#ingredient-list')).toContainText('15 ml oil, vegetable, peanut or canola');
@@ -50,7 +50,7 @@ test('signed-in owner controls recipes; admin cannot edit; imports remain privat
  await adminPage.getByRole('button',{name:'Keep member'}).click();await expect(adminPage.locator('.access-row')).toHaveCount(2);
  await remove.click();await adminPage.getByRole('dialog').getByRole('button',{name:'Remove member'}).click();
  await expect(adminPage.locator('.access-row')).toHaveCount(1);
- await adminPage.getByRole('link',{name:'Your profile',exact:true}).click();await expect(adminPage.getByRole('button',{name:'Sign out',exact:true}).locator('svg')).toHaveCount(1);await adminPage.getByRole('button',{name:'Sign out',exact:true}).click();await expect(adminPage.locator('#auth-form')).toBeVisible();
+ await adminPage.getByRole('link',{name:'My profile',exact:true}).click();await adminPage.getByText('My account',{exact:true}).click();await expect(adminPage.getByRole('button',{name:'Sign out',exact:true}).locator('svg')).toHaveCount(1);await adminPage.getByRole('button',{name:'Sign out',exact:true}).click();await expect(adminPage.locator('#auth-form')).toBeVisible();
 
  }finally{await admin.client.from('cookbooks').delete().eq('id',book.id);await ownerContext.close();await adminContext.close();}
 });
@@ -240,7 +240,7 @@ test('only app admins can append categories, including while another editor is o
   sql(`insert into public.app_admins values ('${admin.id}')`);
   await signIn(page,cook);
   await page.goto('/#admin');
-  await expect(page.locator('#profile-form')).toBeVisible();
+  await expect(page.locator('.profile-hero')).toBeVisible();
   await expect(page.locator('[href="#admin"],#category-form')).toHaveCount(0);
   await page.getByRole('link',{name:'Add recipe',exact:true}).click();
   const picker=page.locator('.category-picker');
@@ -248,7 +248,7 @@ test('only app admins can append categories, including while another editor is o
   await expect(picker.locator('label').first()).toHaveText('Breakfast');
   await picker.getByLabel('Dinner').press('Space');
   await signIn(manager,admin);
-  await manager.getByRole('link',{name:'Your profile'}).click();
+  await manager.getByRole('link',{name:'My profile'}).click();await manager.getByText('My account',{exact:true}).click();
   await manager.getByRole('link',{name:'Admin',exact:true}).click();
   await manager.getByLabel('New category').fill(name);
   await manager.getByRole('button',{name:'Add category'}).click();
@@ -308,8 +308,10 @@ test('failed links preserve the source in both manual paths and pasted drafts hi
   await expect(page.locator('[name=steps]')).not.toHaveClass(/needs-review/);
   await page.getByRole('button',{name:'Publish recipe'}).click();
   await expect(page.locator('.source-credit a')).toHaveText('Source: example.org');
+  await expect(page.locator('.source-credit a')).toHaveAttribute('href',url);
   await page.getByRole('link',{name:'Cookbook',exact:true}).click();
-  await expect(page.locator('.recipe-card .source-credit a')).toHaveAttribute('href',url);
+  await expect(page.locator('.recipe-card')).toBeVisible();
+  await expect(page.locator('.recipe-card .source-credit')).toHaveCount(0);
  }finally{await cook.client.from('cookbooks').delete().eq('id',book.id);}
 });
 
@@ -327,6 +329,8 @@ test('owner controls the cover, description, roles and named delete confirmation
  const book=await ok(owner.client.from('cookbooks').select().eq('owner_id',owner.id).single());
  try{
   await expect(page.locator('.book-heading .has-image')).toBeVisible();
+  expect(book.cover_path).toMatch(/full\.webp$/);
+  expect((await ok(owner.client.storage.from('recipes').download(book.cover_path.replace('/full.','/thumb.')))).type).toBe('image/webp');
   await expect(page.locator('.book-heading')).toContainText('Soups for everyone');
   const invite=await ok(owner.client.from('invites').insert({cookbook_id:book.id,role:'viewer'}).select().single());
   await ok(guest.client.rpc('accept_invite',{invite_token:invite.token}));
@@ -427,7 +431,7 @@ test('cookbook routes isolate people, owners, viewers and personal contributions
   for(const user of [reader,writer]){
    const rows=await people(user,a);
    expect(rows).toHaveLength(3);
-   expect(Object.keys(rows[0]).sort()).toEqual(['avatar_path','city','country','id','name']);
+   expect(Object.keys(rows[0]).sort()).toEqual(['avatar_path','bio','city','country','id','name']);
    expect(await ok(user.client.from('invites').select().eq('cookbook_id',a.id))).toEqual([]);
    expect((await user.client.from('invites').insert({cookbook_id:a.id,role:'viewer'})).error).toBeTruthy();
    expect(await ok(user.client.from('invites').delete().eq('id',expired.id).select())).toEqual([]);
@@ -550,5 +554,82 @@ test('cookbook routes isolate people, owners, viewers and personal contributions
   await guest.close();
   await owner.client.from('cookbooks').delete().eq('id',a.id);
   await reader.client.from('cookbooks').delete().eq('id',b.id);
+ }
+});
+
+test('profile saves independently and grocery changes reach a second shopper in place',async({page},info)=>{
+ const ok=async q=>{const {data,error}=await q;expect(error?.message).toBeUndefined();return data;};
+ const [owner,shopper,outside]=await Promise.all(['Grocer','Shopper','Outside'].map(account));
+ const book=await ok(owner.client.from('cookbooks').insert({owner_id:owner.id,name:'Pantry'}).select().single());
+ const button=name=>page.getByRole('button',{name,exact:true});
+ const nav=name=>page.locator('.dock-nav').getByText(name,{exact:true});
+ let avatar;
+ try{
+  const link=await ok(owner.client.from('invites').insert({cookbook_id:book.id,role:'editor'}).select().single());
+  await ok(shopper.client.rpc('accept_invite',{invite_token:link.token}));
+  const base={cookbook_id:book.id,categories:['Dinner'],ingredients:['1 egg'],steps:['Mix.'],author_id:shopper.id,status:'published'};
+  await ok(shopper.client.from('recipes').insert([{...base,title:'Eggs'},{...base,title:'Hidden',status:'draft'}]));
+  await ok(owner.client.from('recipes').insert({...base,author_id:owner.id,title:'Another',source_author:'Shopper'}));
+  await signIn(page,shopper);
+  await page.locator('.profile-link').click();
+  await expect(page.locator('.profile-stats strong')).toHaveText(['1','1']);
+  await button('Edit profile').click();
+  await page.getByLabel('Display name').fill('Happy Shopper');
+  await page.getByLabel('About me',{exact:true}).fill('I like baking.');
+  await page.getByLabel('Country',{exact:true}).fill('Canada');
+  await page.locator('#avatar-file').setInputFiles('public/assets/poutine.jpg');
+  await expect(page.locator('#profile-form img')).toBeVisible();
+  await page.getByText('Cooking preferences',{exact:true}).click();
+  await page.getByRole('radio',{name:/Home/}).check();
+  await button('Save preferences').click();
+  await expect(page.locator('#notice')).toHaveText('Cooking preferences saved.');
+  const self=()=>ok(shopper.client.from('profiles').select().eq('id',shopper.id).single());
+  expect(await self()).toMatchObject({name:'Shopper',measurements:'kitchen',bio:''});
+  await nav('Groceries').click();
+  await expect(button('Keep editing')).toBeFocused();
+  await button('Keep editing').click();
+  await expect(page.getByLabel('Display name')).toHaveValue('Happy Shopper');
+  await button('Save profile').click();
+  await expect(page.locator('.profile-hero')).toContainText('Canada');
+  await expect(page.locator('.profile-link img')).toBeVisible();
+  expect(await page.locator('.profile-hero img').evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight))).toBe(512);
+  const saved=await self();avatar=saved.avatar_path;
+  expect(saved).toMatchObject({country:'CA',measurements:'kitchen',bio:'I like baking.'});
+  expect(avatar).toMatch(/\.webp$/);
+  const people=await ok(owner.client.rpc('book_people',{book:book.id}));
+  expect(people.find(p=>p.id===shopper.id)).toMatchObject({bio:'I like baking.'});
+  expect(await ok(outside.client.rpc('book_people',{book:book.id}))).toEqual([]);
+  expect(await ok(owner.client.from('profiles').update({bio:'No'}).eq('id',shopper.id).select())).toEqual([]);
+  await page.getByText('Recipes shared',{exact:false}).click();
+  await expect(page.locator('.personal-card h3')).toHaveText(['Eggs']);
+  await ok(owner.client.from('groceries').insert(Array.from({length:22},(_,i)=>({cookbook_id:book.id,text:'List item '+i,aisle:'Pantry'}))));
+  expect(await ok(outside.client.from('grocery_updates').select().eq('cookbook_id',book.id))).toEqual([]);
+  await nav('Groceries').click();
+  await expect(page.locator('.grocery-row')).toHaveCount(22);
+  const input=page.getByLabel('Add an item');
+  await input.fill('Keep this text');
+  await page.evaluate(()=>{window.originalRow=document.querySelector('.grocery-row');window.originalInput=document.activeElement;});
+  const before=await page.evaluate(()=>scrollY);
+  const added=await ok(owner.client.from('groceries').insert({cookbook_id:book.id,text:'Bananas',aisle:'Produce'}).select().single());
+  await expect(page.locator('.grocery-row')).toHaveCount(23,{timeout:8000});
+  expect(await page.evaluate(()=>window.originalRow.isConnected&&document.activeElement===window.originalInput)).toBe(true);
+  await expect(input).toHaveValue('Keep this text');
+  expect(await page.evaluate(()=>scrollY)).toBeGreaterThanOrEqual(before-1);
+  await ok(owner.client.from('groceries').update({checked:true}).eq('id',added.id).select('checked').single());
+  await expect(page.locator('#grocery-count')).toHaveText('1 of 23 in the bag');
+  await ok(owner.client.from('groceries').delete().eq('id',added.id));
+  await expect(page.locator('.grocery-row')).toHaveCount(22);
+  await expect(input).toBeFocused();
+  await nav('Cookbooks').click();await button('Keep editing').click();
+  await button('Add').click();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('.grocery-list')).toContainText('Keep this text');
+  await expect(page.locator('#save-state')).toHaveText('Saved');
+  await page.screenshot({path:info.outputPath('groceries.png')});
+  await nav('Cookbooks').click();await expect(page.locator('.welcome')).toBeVisible();
+ }finally{
+  await shopper.client.from('profiles').update({avatar_path:null}).eq('id',shopper.id);
+  if(avatar)await shopper.client.storage.from('avatars').remove([avatar]);
+  await owner.client.from('cookbooks').delete().eq('id',book.id);
  }
 });

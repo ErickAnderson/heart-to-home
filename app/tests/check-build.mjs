@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, access } from 'node:fs/promises';
+import { readFile, access, stat } from 'node:fs/promises';
 const html=await readFile('dist/index.html','utf8');
 for(const match of html.matchAll(/(?:src|href)="([^"]+)"/g)){
  const url=match[1];
@@ -20,5 +20,22 @@ for(const name of ['logo-primary.svg','logo-compact.svg','logo-mark.svg','logo-s
  assert.ok(precache.includes(path),'Branding missing offline: '+name);
  if(name.startsWith('favicon'))assert.ok(html.includes(path),'Missing browser icon: '+name);
 }
-assert.ok(!(await readFile('dist/sw.js','utf8')).includes('__BUILD__'));
-console.log('Repository subpath assets, manifest, icons and offline shell validated.');
+const worker=await readFile('dist/sw.js','utf8');
+assert.ok(!worker.includes('__BUILD__'));
+const printing=JSON.parse(worker.match(/const printAssets=(\[.*\]);/)[1]);
+assert.ok(printing.some(file=>file.includes('fontkit')));
+assert.ok(printing.some(file=>file.endsWith('.ttf')));
+for(const path of printing){
+ assert.ok(!precache.includes(path));
+ await access('dist/'+path.slice(2));
+}
+let bytes=0,css=0;
+for(const path of precache){
+ assert.doesNotMatch(path,/daisyui|pdf[.-]|fontkit|\.ttf$|\.(webp|jpe?g)$/i);
+ const {size}=await stat('dist/'+path.slice(2));
+ bytes+=size;
+ if(path.endsWith('.css'))css+=size;
+}
+assert.ok(bytes<1_000_000,'Review offline shell size: '+bytes);
+assert.ok(css<90_000,'Review theme size: '+css);
+console.log('Validated app paths, manifest, icons, offline printing and shell ('+bytes+' bytes, including '+css+' bytes CSS).');

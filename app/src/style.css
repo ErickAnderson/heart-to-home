@@ -6,6 +6,7 @@
 @import './feedback.css';
 @import './recipe-entry.css';
 @import './people.css';
+@import "./profile.css";
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}

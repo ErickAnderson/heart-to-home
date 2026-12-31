@@ -289,7 +289,7 @@ This is visual guidance only; use the approved page specifications for all behav
 | Our people | Use read-only cards with circular avatars or initials, clear role labels, contribution counts and a scoped View recipes action. |
 | Cookbook settings | Use a section picker and one visible panel. Keep deletion separate from routine actions. |
 | My recipes | Show personal drafts and published recipes in cookbook groups. Use text for review state and keep destructive actions distinct. |
-| Profile / settings | Standard form and menu styles, restrained dividers, distinct destructive actions. |
+| My profile | Center the profile in a 760 px column. Use a Garden Sage summary, a circular portrait with a Parchment surround, Cocoa labels, Mulberry counts and Edit profile action. Place Cooking preferences and My account below as collapsed neutral cards. Keep forms on neutral surfaces. |
 | Drafts, offline, export/PDF and other existing pages | Use the same tokens and components, include clear status and meaningful feedback; printed recipes should favour ink readability and minimal decorative ink. |
 
 For newly introduced pages, start with existing heading, card, control, navigation and status patterns. Add a reusable component variant only when the existing system genuinely cannot support a new need. Do not introduce route-specific palettes.
@@ -402,6 +402,7 @@ Use [the shared theme](../app/src/theme.css) and the existing [shell](../app/src
 
 The [approved assets](../app/public/assets/) are final exports. Keep them unchanged. In `app/`, `npm run theme` updates the browser and manifest colors and PDF color tokens. The build automatically refreshes the offline cache. Follow [the repository checks](../AGENTS.md) and verify the logo at 320px, 390px, desktop and in print.
 
+- **1.3 Garden Kitchen amendment** — Use the [profile styles](../app/src/profile.css) and existing semantic tokens. Link Recipes shared to Published. Keep My recipes in the bottom navigation and omit a duplicate shortcut beside Your cookbooks. Show saving progress and success with the shared status indicator.
 - **1.3 cookbook navigation amendment** — Cookbooks, Add recipe, Groceries and My recipes form the bottom navigation. Our people and owner-only Settings belong to a cookbook. Both keep Cookbooks active. Reuse the [directory and settings styles](../app/src/people.css).
 - **1.3 editor amendment** — Moved Extra details above Ingredients and standardized field spacing and mobile step controls.
 - **1.3** — Adopted the approved honey-butter logo suite, responsive headers, stacked welcome artwork, monochrome printing and dedicated favicon and installation files. The UI palette remains unchanged.

@@ -1,7 +1,8 @@
+import {thumbnail,encodeDisplay} from './photos.js';
 import * as api from './data.js';
 import {validateOriginal} from './file-import.js';
 
-async function displayFile(image,edge,transparent){
+export async function displayFile(image,edge,quality,opaque){
  const canvas=document.createElement('canvas');
  const scale=Math.min(1,edge/Math.max(image.width,image.height));
  canvas.width=Math.max(1,Math.round(image.width*scale));
@@ -9,11 +10,10 @@ async function displayFile(image,edge,transparent){
  const ctx=canvas.getContext('2d');
  ctx.imageSmoothingQuality='high';
  ctx.drawImage(image,0,0,canvas.width,canvas.height);
- const file=await new Promise(resolve=>canvas.toBlob(resolve,transparent?'image/webp':'image/jpeg',.83));
- if(!file||file.size>5*1024*1024)throw Error('Try a smaller recipe photo.');
+ const file=await encodeDisplay(canvas,quality,opaque);
+ canvas.width=canvas.height=1;
  return file;
 }
-export const thumbnail=path=>path?.replace('/full.','/thumb.');
 export async function discardPhoto(path){
  if(api.client&&path?.includes('/dishes/'))await api.client.storage.from('recipes').remove([path,thumbnail(path)]);
 }
@@ -23,10 +23,11 @@ export async function uploadDish(file,user){
  let image,path;
  try{
   image=await createImageBitmap(file);
-  const transparent=file.type!=='image/jpeg';
-  const display=await displayFile(image,1600,transparent);
+  const opaque=file.type==='image/jpeg';
+  const display=await displayFile(image,1600,.84,opaque);
   if(!api.client)return api.upload(display,user);
-  const card=await displayFile(image,480,transparent);
+  const card=await displayFile(image,400,.76,opaque);
+  if(card.type!==display.type)throw Error('Try another photo.');
   const folder=user+'/dishes/'+crypto.randomUUID();
   const store=async(name,blob)=>{
    const {error}=await api.client.storage.from('recipes').upload(name,blob,{contentType:blob.type});

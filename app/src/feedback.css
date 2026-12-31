@@ -35,3 +35,11 @@
 }
 .btn[aria-busy=true] .app-icon>*{visibility:hidden}
 @keyframes reading{to{rotate:360deg}}
+#save-state:not(:empty){
+ position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);z-index:102;
+ padding:8px 16px;border-radius:var(--hth-radius-pill);box-shadow:var(--hth-shadow);
+ color:var(--hth-info);background:var(--hth-info-bg);font-weight:600;pointer-events:none
+}
+#save-state[data-tone=success]{color:var(--hth-success);background:var(--hth-success-bg)}
+#save-state[data-tone=success]:not(:empty)::before{content:"✓ " / ""}
+@media print{#save-state{display:none}}

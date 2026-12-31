@@ -24,7 +24,15 @@
 }
 .btn.icon-button{width:44px;height:44px;padding:0}
 .tooltip::before{white-space:normal;width:max-content;max-width:min(200px,50vw);z-index:40}
-.tooltip:focus-within::before,.tooltip:focus-within::after{opacity:1;visibility:visible}
+button,input,textarea,select{font:inherit;color:inherit}
+.tooltip{position:relative;display:inline-flex;max-width:100%}
+.tooltip::before{
+ content:attr(data-tip);background:var(--hth-text);color:var(--hth-background);
+ padding:6px 10px;border-radius:var(--hth-radius-control);font-size:.875rem;
+ position:absolute;left:50%;top:calc(100% + 6px);translate:-50% 0;pointer-events:none;display:none
+}
+.tooltip:focus-within::before{display:block}
+@media(hover:hover){.tooltip:hover::before{display:block}}
 .wide{width:100%;margin-top:var(--hth-space-4)}
 .btn[aria-pressed=true],.measurement-toggle label:has(:checked){
   --action-text:var(--hth-selected-text);--hover:var(--hth-secondary-hover-bg);--pressed:var(--hth-selected-bg);
@@ -62,7 +70,7 @@
 .password-control>.input{padding-right:56px}
 .password-control>.input::-ms-reveal{display:none}
 .password-control>.tooltip{right:4px}
-.password-control .tooltip::before{left:auto;right:0;transform:translateY(0)}
+.password-control .tooltip::before{left:auto;right:0;translate:0 0}
 .select-control{--picker:36px}
 .select-control>.select{appearance:none;cursor:pointer;margin:0;padding-right:calc(var(--picker) + 6px)}
 .select-control::before{content:'';position:absolute;inset:1px 1px 1px auto;width:var(--picker);border-left:1px solid var(--hth-control-border);background:var(--hth-sage-bg);border-radius:0 7px 7px 0;pointer-events:none;z-index:1}

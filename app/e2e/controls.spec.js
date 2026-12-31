@@ -23,7 +23,11 @@ test('quantity controls, native pickers and direct recipe actions work without e
  await expect(page.locator('.recipe-card')).toHaveCount(0);
 });
 test('account and people actions have clear touch buttons and safe removal',async({page},testInfo)=>{
- await page.goto('/');await page.getByRole('link',{name:'Your profile',exact:true}).click();
+ await page.goto('/');await page.getByRole('link',{name:'My profile',exact:true}).click();
+ await expect(page.locator('.profile-hero')).toBeVisible();
+ await expect(page.getByText('Download cookbook recipes')).toHaveCount(0);
+ await page.locator('.dock-nav a[href="#book"]').click();await page.locator('.cookbook-card').first().click();
+ await page.getByLabel('Cookbook options').click();
  const download=page.getByRole('button',{name:'Download cookbook recipes',exact:true});await expect(download.locator('svg')).toHaveCount(1);await download.scrollIntoViewIfNeeded();expect((await download.boundingBox()).height).toBeGreaterThanOrEqual(44);
  const downloaded=page.waitForEvent('download');await download.click();expect((await downloaded).suggestedFilename()).toBe('Heart to Home recipes.cookbook');await page.screenshot({path:testInfo.outputPath('account-actions.png')});
  await page.locator('.dock-nav a[href="#book"]').click();await page.locator('.cookbook-card').first().click();await page.getByRole('link',{name:/Our people/}).click();await expect(page.locator('.directory-card')).toHaveCount(4);

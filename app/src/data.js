@@ -3,7 +3,7 @@ import {decodeRecipeText} from './import-parser.js';
 import {slugify,normalizeIngredients,originalSystem} from './ingredients.js';
 import {createClient} from '@supabase/supabase-js';
 import {groceryIngredient,aisleFor,mergeGroceries} from './grocery.js';
-import samples from './sample-recipes.json';
+import {sampleURL} from './photos.js';
 const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const IMAGE_IMPORT_URL='https://heart-to-home-import.tarajeanmc.workers.dev';
 // Local previews are outside the deployed Worker's origin list.
@@ -14,7 +14,7 @@ export const connected=!!(url&&key&&!key.startsWith('your-'));
 export const client=connected?createClient(url,key):null;
 let db,state;
 const uuid=()=>crypto.randomUUID();
-async function local(){if(state)return state;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('heart-to-home-local',1);r.onupgradeneeded=()=>r.result.createObjectStore('app');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});state=await new Promise((resolve,reject)=>{const r=db.transaction('app').objectStore('app').get('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!state){const people=[['Erick','Indaiatuba','BR'],['Tara','Barrie','CA'],['Sandy','',''],['Haley','','']].map(([name,city,country])=>({id:uuid(),name,city,country,measurements:'metric',temperature:'c'}));const book={id:uuid(),name:'The Sunday Table',owner_id:people[0].id};state={profiles:people,cookbooks:[book],members:people.slice(1).map(p=>({cookbook_id:book.id,user_id:p.id,role:'editor'})),recipes:Object.entries(samples).map(([slug,r])=>({id:uuid(),cookbook_id:book.id,author_id:people.find(p=>p.name===r.author).id,title:r.name,story:r.story,ingredients:r.ingredients,steps:r.steps,servings:slug==='christmas'?24:slug==='brigadeiro'?20:4,yield_unit:slug==='christmas'?'cookies':slug==='brigadeiro'?'pieces':'servings',minutes:r.time.includes('hr')?75:parseInt(r.time)||20,tags:[r.diet||'Favorite'],photo_path:'sample:'+r.photo,source_url:'',revision:1,created_at:new Date().toISOString()})),recipe_attachments:[],recipe_links:[],comments:[],groceries:[],favourites:[],invites:[]};await persist();}state.recipe_attachments||=[];let changed=false;const seen=new Set();for(const r of state.recipes){if(r.categories?.includes('Appetisers')){r.categories=r.categories.map(c=>c==='Appetisers'?'Appetizers':c);changed=true;}if(!r.categories){Object.assign(r,splitLegacyLabels(r));changed=true;}if(!r.slug){let base=slugify(r.title),candidate=base,n=1;while(seen.has(candidate))candidate=base+'-'+(++n);r.slug=candidate;changed=true;}seen.add(r.slug);if(!r.status){r.status='published';changed=true;}if(!r.entry_measurements){r.entry_measurements=originalSystem(r.ingredients);changed=true;}}if(changed)await persist();return state;}
+async function local(){if(state)return state;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('heart-to-home-local',1);r.onupgradeneeded=()=>r.result.createObjectStore('app');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});state=await new Promise((resolve,reject)=>{const r=db.transaction('app').objectStore('app').get('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!state){const {default:samples}=await import('./sample-recipes.json');const people=[['Erick','Indaiatuba','BR'],['Tara','Barrie','CA'],['Sandy','',''],['Haley','','']].map(([name,city,country])=>({id:uuid(),name,city,country,measurements:'metric',temperature:'c'}));const book={id:uuid(),name:'The Sunday Table',owner_id:people[0].id};state={profiles:people,cookbooks:[book],members:people.slice(1).map(p=>({cookbook_id:book.id,user_id:p.id,role:'editor'})),recipes:Object.entries(samples).map(([slug,r])=>({id:uuid(),cookbook_id:book.id,author_id:people.find(p=>p.name===r.author).id,title:r.name,story:r.story,ingredients:r.ingredients,steps:r.steps,servings:slug==='christmas'?24:slug==='brigadeiro'?20:4,yield_unit:slug==='christmas'?'cookies':slug==='brigadeiro'?'pieces':'servings',minutes:r.time.includes('hr')?75:parseInt(r.time)||20,tags:[r.diet||'Favorite'],photo_path:'sample:'+r.photo,source_url:'',revision:1,created_at:new Date().toISOString()})),recipe_attachments:[],recipe_links:[],comments:[],groceries:[],favourites:[],invites:[]};await persist();}state.recipe_attachments||=[];let changed=false;const seen=new Set();for(const r of state.recipes){if(r.categories?.includes('Appetisers')){r.categories=r.categories.map(c=>c==='Appetisers'?'Appetizers':c);changed=true;}if(!r.categories){Object.assign(r,splitLegacyLabels(r));changed=true;}if(!r.slug){let base=slugify(r.title),candidate=base,n=1;while(seen.has(candidate))candidate=base+'-'+(++n);r.slug=candidate;changed=true;}seen.add(r.slug);if(!r.status){r.status='published';changed=true;}if(!r.entry_measurements){r.entry_measurements=originalSystem(r.ingredients);changed=true;}}if(changed)await persist();return state;}
 async function persist(){await new Promise((resolve,reject)=>{const tx=db.transaction('app','readwrite');tx.objectStore('app').put(state,'state');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 export async function user(){if(client){const {data,error}=await client.auth.getSession();if(error)throw error;return data.session?.user;}await local();return {id:state.profiles[0].id};}
 export async function select(table,filters={}){
@@ -22,7 +22,7 @@ export async function select(table,filters={}){
  if(client){
   // A library can span more than one API page. Read it in a stable order
   // before applying the user's category, sort and ten-recipe page.
-  const paged=table==='recipe_categories'||table==='recipes'||table==='cookbooks'||table==='members'||table==='invites';
+  const paged=table==='groceries'||table==='recipe_categories'||table==='recipes'||table==='cookbooks'||table==='members'||table==='invites';
   const size=500;
   for(let start=0;;start+=size){
    let q=client.from(table).select('*');
@@ -59,7 +59,7 @@ export async function put(table,row,existing=false,revision){
 export async function remove(table,filters){if(client){let q=client.from(table).delete();for(const[k,v]of Object.entries(filters))q=q.eq(k,v);const {error}=await q;if(error)throw error;return;}await local();state[table]=state[table].filter(r=>!Object.entries(filters).every(([k,v])=>r[k]===v));if(table==='recipes'){const ids=new Set(state.recipes.map(r=>r.id));state.comments=state.comments.filter(r=>ids.has(r.recipe_id));state.favourites=state.favourites.filter(r=>ids.has(r.recipe_id));}if(table==='cookbooks'){const ids=new Set(state.cookbooks.map(r=>r.id));for(const t of ['recipes','members','groceries','invites'])state[t]=state[t].filter(r=>ids.has(r.cookbook_id));const recipes=new Set(state.recipes.map(r=>r.id));state.comments=state.comments.filter(r=>recipes.has(r.recipe_id));state.favourites=state.favourites.filter(r=>recipes.has(r.recipe_id));}await persist();}
 export async function people(book){if(!client){await local();const owner=state.cookbooks.find(b=>b.id===book)?.owner_id;const ids=new Set([owner,...state.members.filter(m=>m.cookbook_id===book).map(m=>m.user_id)]);return structuredClone(state.profiles.filter(p=>ids.has(p.id)));}const {data,error}=await client.rpc('book_people',{book});if(error)throw error;return data;}
 export async function acceptInvite(token){if(!client)throw Error('Invitations between accounts become available when shared sign-in is connected.');const {data,error}=await client.rpc('accept_invite',{invite_token:token});if(error)throw error;return data;}
-export async function photo(path,bucket='recipes'){if(!path)return '';if(path.startsWith('sample:'))return import.meta.env.BASE_URL+'assets/'+path.slice(7);if(!client)return path;const {data,error}=await client.storage.from(bucket).createSignedUrl(path,900);return error?'':data.signedUrl;}
+export async function photo(path,bucket='recipes'){if(!path)return '';if(path.startsWith('sample:'))return sampleURL(path);if(!client)return path;const {data,error}=await client.storage.from(bucket).createSignedUrl(path,900);return error?'':data.signedUrl;}
 export async function upload(file,folder,bucket='recipes'){if(!file)return null;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Choose a JPG, PNG or WebP photo under 5 MB.');if(!client)return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});const name=folder+'/'+uuid()+'.'+file.type.split('/')[1];const {error}=await client.storage.from(bucket).upload(name,file);if(error)throw error;return name;}
 
 export function requireAccount(){if(!connected)throw Error('Sign in with a real account to import, review drafts, edit or delete recipes. Shared accounts must be connected first.');}
@@ -104,9 +104,11 @@ export async function setRole(book,user,role,previous){
 export async function uploadCover(images,book){
  if(!client)return upload(images.thumb,book+'/covers');
  const folder=book+'/covers/'+uuid();
- const full=folder+'/full.jpeg';
+ if(images.full.type!==images.thumb.type)throw Error('Choose another cover photo and try again.');
+ const extension='.'+images.full.type.split('/')[1];
+ const full=folder+'/full'+extension;
  for(const [key,file] of Object.entries(images)){
-  const {error}=await client.storage.from('recipes').upload(folder+'/'+key+'.jpeg',file,{contentType:file.type});
+  const {error}=await client.storage.from('recipes').upload(folder+'/'+key+extension,file,{contentType:file.type});
   if(error){await removeCover(book,full);throw error;}
  }
  return full;
@@ -152,4 +154,17 @@ export async function deleteCookbook(book,expected_count){
  const {error}=await client.rpc('delete_confirmed_cookbook',{book:book.id,expected_name:book.name,expected_count});
  if(error)throw error;
  await removeCover(book.id,book.cover_path).catch(()=>{});
+}
+
+export async function contributions(user){
+ const filters={author_id:user,status:'published'};
+ if(!client)return select('recipes',filters);
+ // Only book identifiers are needed for the private profile total.
+ const rows=[];
+ for(let start=0;;start+=500){
+  const {data,error}=await client.from('recipes').select('cookbook_id').match(filters).order('id').range(start,start+499);
+  if(error)throw error;
+  rows.push(...data);
+  if(data.length<500)return rows;
+ }
 }

@@ -22,8 +22,10 @@ test('recipes, cooking, groceries and comments remain usable on small screens',a
  await page.locator('.dock-nav a[href="#book"]').click();await page.locator('.cookbook-card').first().click();await page.getByRole('link',{name:/Our people/}).click();await expect(page.locator('.directory-card')).toHaveCount(4);await noOverflow(page);expect(errors).toEqual([]);
 });
 test('profile preferences and recipe editing persist without crowded controls',async({page})=>{
- await page.goto('/');await page.getByRole('link',{name:'Your profile'}).click();await expect(page.getByRole('heading',{name:'Your profile'})).toBeVisible();await noOverflow(page);
- await page.getByLabel('Ingredients',{exact:true}).selectOption('kitchen');await page.getByLabel('Oven temperature').selectOption('f');await page.getByRole('button',{name:'Save profile'}).click();await expect(page.locator('#notice')).toHaveText('Profile saved.');
+ await page.goto('/');await page.getByRole('link',{name:'My profile'}).click();await expect(page.getByRole('heading',{name:'My profile'})).toBeVisible();await noOverflow(page);
+ await page.getByText('Cooking preferences').click();
+ await page.getByRole('radio',{name:/Home/}).check();await page.getByRole('radio',{name:/Fahrenheit/}).check();
+ await page.getByRole('button',{name:'Save preferences'}).click();await expect(page.locator('#notice')).toHaveText('Cooking preferences saved.');
  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await noOverflow(page);
  await page.getByLabel('Recipe name',{exact:true}).fill('Mobile test cookies');await page.locator('[data-part=ingredient]').fill('flour');await page.locator('[data-part=amount]').fill('120');await page.locator('[data-part=unit]').selectOption('g');await page.getByLabel('Instructions',{exact:true}).fill('Mix the ingredients.\nBake at 180°C.');
  const choices=page.locator('.category-picker');
@@ -34,7 +36,7 @@ test('profile preferences and recipe editing persist without crowded controls',a
  await page.getByRole('button',{name:'Dismiss message'}).click();
  await choices.getByLabel('Dinner').check();
  await page.locator('#recipe-form details.panel summary').first().click();await page.getByLabel('Tags (optional)').fill('freaky, healthy, naughty,  HEALTHY');
- await reachable(page,page.getByRole('button',{name:'Publish recipe',exact:true}));await page.getByRole('button',{name:'Publish recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Mobile test cookies');await expect(page.locator('#ingredient-list')).toContainText('120 g flour');await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1 cup flour');await expect(page.locator('#method')).toContainText('356 °F');
+ await reachable(page,page.getByRole('button',{name:'Publish recipe',exact:true}));await page.getByRole('button',{name:'Publish recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Mobile test cookies');await expect(page.getByLabel('Home',{exact:true})).toBeChecked();await page.getByLabel('Metric',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('120 g flour');await page.getByLabel('Home',{exact:true}).check();await expect(page.locator('#ingredient-list')).toContainText('1 cup flour');await expect(page.locator('#method')).toContainText('356 °F');
  await expect(page.locator('.recipe-labels span')).toHaveText(['Dinner','freaky','healthy','naughty']);
  await expect(page).toHaveURL(/#recipe\/mobile-test-cookies/);await page.reload();await expect(page.locator('h1')).toHaveText('Mobile test cookies');await page.goto(page.url().replace('#recipe/','#edit/'));await expect(page.locator('#recipe-form')).toHaveCount(0);await expect(page.locator('main')).toContainText('Sign in with a real account');
 });

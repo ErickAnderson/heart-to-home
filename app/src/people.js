@@ -92,11 +92,6 @@ function files(action){
  ${action('Import pasted recipes','import-collection','data-paste="true"','btn-outline')}</details></details>
  ${action('Download cookbook','export','','btn-outline')}`;
 }
-export function settingsDirty(form){
- if(!form||form.saved)return false;
- return [...form.elements].some(el=>el.type==='file'?el.files.length:el.type==='checkbox'?el.checked!==el.defaultChecked:
-  ['INPUT','TEXTAREA'].includes(el.tagName)&&el.value!==el.defaultValue);
-}
 function setupCover(form,book){
  const {cover,remove_cover:remove}=form.elements;
  const preview=form.querySelector('img');

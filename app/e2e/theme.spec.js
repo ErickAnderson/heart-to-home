@@ -143,3 +143,50 @@ test('cookbook people, settings and personal recipes reflow with accessible cont
  await expect(page.locator('.personal-card').first()).toBeVisible();
  await review('my-recipes');
 });
+
+test('profile summary, personal counts, preferences and card images',async({page},info)=>{
+ const photos=[];
+ page.on('request',req=>{if(req.url().includes('/assets/recipes/'))photos.push(req.url());});
+ await page.goto('/');
+ const shelf=page.locator('.shelf-heading');
+ await expect(shelf.getByRole('button')).toHaveText(['Create a cookbook','Join a cookbook']);
+ await expect(shelf.getByRole('link')).toHaveCount(0);
+ await expect(page.locator('.dock-nav [href="#my-recipes"]')).toBeVisible();
+ await page.locator('.cookbook-card').first().click();
+ const card=page.locator('.recipe-card img').first();
+ await expect.poll(()=>card.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+ expect(photos.every(url=>url.endsWith('-thumb.webp'))).toBe(true);
+ await card.click();
+ await expect(page.locator('.detail-photo')).toHaveAttribute('src',/-full.webp$/);
+ await page.getByRole('link',{name:'My profile'}).click();
+ await expect(page.locator('.profile-hero')).toBeVisible();
+ await expect(page.locator('.profile-section[open],#profile-form')).toHaveCount(0);
+ await expect(page.locator('.profile-section > summary')).toHaveText(['Cooking preferences','My account']);
+ await expect(page.locator('main')).not.toContainText(/device copies|download cookbook|make cookbook pdf/i);
+ await scan(page);
+ const initial=page.viewportSize();
+ for(const width of info.project.name==='desktop'?[1280,768]:info.project.name==='phone'?[390,375]:[320]){
+  await page.setViewportSize({width,height:1100});
+  await expect(page.locator('.profile-hero')).toBeVisible();
+  await page.screenshot({path:info.outputPath('profile-'+width+'.png'),animations:'disabled',fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
+ await page.setViewportSize(initial);
+ await page.getByText('Edit profile').click();
+ await page.getByText('Cooking preferences',{exact:true}).click();
+ await page.getByText('My account',{exact:true}).click();
+ await scan(page);
+ await page.getByLabel('Display name').fill('Grandmother'.repeat(6));
+ await page.getByLabel('Country',{exact:true}).fill('France');
+ await page.getByLabel('About me',{exact:true}).fill('Family recipes for Sundays. '.repeat(6));
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(page.getByText('Keep editing')).toBeFocused();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Save profile'}).click();
+ await expect(page.locator('.profile-hero')).toContainText('France');
+ await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(initial.width);
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
+ await page.locator('.profile-stats a').click();
+ await expect(page.locator('[data-tab=published]')).toHaveAttribute('aria-pressed','true');
+});

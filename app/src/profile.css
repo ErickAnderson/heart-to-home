@@ -1,0 +1,47 @@
+header .profile-link{background:var(--hth-butter-bg);text-decoration:none}
+.profile-link img,.profile-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.my-profile,.my-profile *{min-width:0;overflow-wrap:anywhere}
+.profile-hero{
+ background:var(--hth-sage-bg);color:var(--hth-on-accent);text-align:center;
+ padding:var(--hth-space-6);border-radius:var(--hth-radius-panel);margin-bottom:var(--hth-space-5)
+}
+.profile-photo{
+ display:grid;place-items:center;margin:auto;width:min(120px,100%);aspect-ratio:1;border-radius:50%;
+ background:var(--hth-butter-bg);border:5px solid var(--hth-parchment);color:var(--hth-primary);
+ font:2.25rem var(--hth-font-heading);overflow:hidden
+}
+.profile-hero h2{margin:16px 0 8px}
+.profile-hero p{margin:8px auto;max-width:48ch}
+.profile-hero .bio{white-space:pre-line}
+.profile-hero button{margin-top:16px;padding-inline:24px}
+.profile-stats{display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid var(--hth-control-border);margin-top:24px;padding-top:16px}
+.profile-stats>*{flex:1 1 7rem;display:grid;align-content:start;color:var(--hth-on-accent);min-height:44px}
+.profile-stats strong{font:1.875rem/1.2 var(--hth-font-heading);color:var(--hth-primary)}
+.profile-stats a:hover,.profile-stats a:active{color:var(--hth-primary);text-decoration-thickness:2px}
+.my-profile .panel{margin:16px 0;padding:24px}
+.my-profile .profile-section{padding-block:8px}
+.my-profile .profile-section>summary{
+ display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;
+ list-style:none;font:1.5rem/1.25 var(--hth-font-heading);color:var(--hth-text);border-radius:var(--hth-radius-control)
+}
+.profile-section>summary::-webkit-details-marker{display:none}
+.profile-section>summary .app-icon:first-child{background:var(--hth-sage-bg);border-radius:50%;padding:10px;width:44px;height:44px}
+.profile-section>summary .app-icon:last-child{color:var(--hth-primary)}
+.profile-section[open]>summary .app-icon:last-child{transform:rotate(180deg)}
+.my-profile .profile-section[open]{padding-bottom:24px}
+.my-profile fieldset{border:none;margin:16px 0;padding:0}
+.my-profile legend{font-weight:650}
+.my-profile fieldset label,.avatar-edit{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.my-profile input[type=radio]{width:22px;height:22px}
+.my-profile #profile-form h2{margin-top:0}
+.avatar-edit{flex-wrap:wrap;cursor:auto;margin-top:24px}
+.avatar-edit .profile-photo{margin:0;flex-shrink:0;width:88px}
+.profile-section .btn{margin:12px 0}
+@media(width < 600px){
+ .my-profile .panel,.profile-hero{padding-inline:16px}
+ .profile-hero{padding-block:24px}
+ .my-profile .profile-section>summary{font-size:1.25rem;gap:8px}
+ .avatar-edit .profile-photo{margin:auto}
+ .my-profile .btn{width:100%}
+ .profile-stats{gap:8px}
+}

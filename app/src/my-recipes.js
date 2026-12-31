@@ -2,7 +2,7 @@ import {appLocale,escapeHTML as e} from './domain.js';
 import {icon,enhanceSelects} from './icons.js';
 import {confirmChange} from './editor.js';
 import {validateIngredients,normalizeIngredients,recipeSlug} from './ingredients.js';
-import {thumbnail} from './editor-media.js';
+import {thumbnail} from './photos.js';
 import {removeOffline} from './offline.js';
 import * as api from './data.js';
 

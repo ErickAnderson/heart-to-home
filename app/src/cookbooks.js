@@ -1,6 +1,6 @@
+import {thumbnail,encodeDisplay} from './photos.js';
 import {appLocale,escapeHTML as e} from './domain.js';
 import {ingredientText,recipeSlug} from './ingredients.js';
-import {sourceCredit} from './recipe-import-ui.js';
 import {icon} from './icons.js';
 
 const perPage=10;
@@ -56,7 +56,7 @@ function recipeCard(r,book,author){
   ${r.source_author?`<p class="recipe-credit">Recipe by ${e(r.source_author)}</p>`:''}
   <p>${e(meta.join(' · '))}</p>
   <div class="category-tags">${(r.categories||[]).map(t=>`<span>${e(t)}</span>`).join('')}</div></div>
- </a>${sourceCredit(r,true)}</article>`;
+ </a></article>`;
 }
 function pager({page,pages,start,total,rows}){
  if(pages<2)return '';
@@ -75,6 +75,7 @@ function moreMenu(owned){
    <button class="btn btn-ghost" data-library="favourites" aria-pressed="false">${icon('favourite')}Favorites</button>
 
    <button class="btn btn-ghost" data-action="pdf-export">${icon('pdf-export')}Make cookbook PDF</button>
+   <button class="btn btn-ghost" data-action="export">${icon('export')}Download cookbook recipes</button>
    ${owned?'':`<button class="btn btn-outline danger" data-action="leave-book">${icon('leave-book')}Leave cookbook</button>`}
    <a class="btn btn-ghost" href="#offline">${icon('offline')}Saved offline</a>
   </div></details>`;
@@ -98,11 +99,9 @@ export async function coverFile(file){
    const canvas=document.createElement('canvas');
    canvas.width=Math.max(1,Math.floor(Math.min(max,w)));canvas.height=Math.max(1,Math.floor(canvas.width*.75));
    const ctx=canvas.getContext('2d');
-   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.imageSmoothingQuality='high';
    ctx.drawImage(image,(image.width-w)/2,(image.height-h)/2,w,h,0,0,canvas.width,canvas.height);
-   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.83));
-   if(!blob)throw Error('Choose another cover photo and try again.');
-   return blob;
+   return encodeDisplay(canvas,max<=480 ? .76 : .84,file.type==='image/jpeg');
   };
   return {full:await resize(1600),thumb:await resize(480)};
  }finally{image.close();}
@@ -132,7 +131,6 @@ function landing(profile,books,connected){
   <div class="categories" role="group" aria-label="Recipe categories"></div>
   <section class="shelf"><div class="shelf-heading">
    <div><h2>Your cookbooks</h2><p>${count(books.length,'cookbook')}</p></div>
-   <a class="btn btn-outline" href="#my-recipes">${icon('drafts')}My recipes</a>
    <div class="shelf-actions">
     <button class="btn btn-primary" data-library="new-book" aria-controls="new-book" aria-expanded="false">${icon('plus')}Create a cookbook</button>
     <button class="btn btn-outline" data-library="join-book" aria-controls="join-book" aria-expanded="false">${icon('invite')}Join a cookbook</button>
@@ -181,12 +179,12 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
  const photos=new Map();
  function loadPhotos(container){
   for(const target of container.querySelectorAll('[data-photo]')){
-   const path=target.closest('.book-heading')?target.dataset.photo:target.dataset.photo.replace('/full.','/thumb.');
+   const path=target.closest('.book-heading')?target.dataset.photo:thumbnail(target.dataset.photo);
    if(!photos.has(path))photos.set(path,photo(path));
    photos.get(path).then(url=>{
     if(!url||!target.isConnected)return;
     const img=document.createElement('img');
-    img.alt='';img.loading='lazy';img.width=480;img.height=360;
+    img.alt='';img.loading='lazy';img.decoding='async';img.width=400;img.height=300;
     img.onload=()=>target.classList.add('has-image');
     img.src=url;
     target.append(img);
