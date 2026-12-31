@@ -72,9 +72,9 @@ for(const method of ['manual','link','paste-text','paste-json','pdf','png','jpg'
     if(method==='cookbook-json'){
      await page.getByRole('link',{name:'Your profile',exact:true}).click();const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Download cookbook recipes',exact:true}).click();const download=await promise;const exported=fs.readFileSync(await download.path(),'utf8');
      const original=(await ok(author.from('recipes').select().eq('cookbook_id',book.id)))[0];await ok(author.from('recipes').delete().eq('id',original.id));
-     await page.getByRole('link',{name:'Our people',exact:true}).click();
+     await page.goto('/#book/'+book.id+'/settings');await page.getByRole('button',{name:'Cookbook files'}).click();
      await page.getByText('Import saved recipes',{exact:true}).click();
-     const file=page.getByLabel('Cookbook file');
+     const file=page.getByLabel('Cookbook file',{exact:true});
      const button=page.getByRole('button',{name:'Import recipes',exact:true});
      if(c.id==='christmas'){
       await file.setInputFiles({name:'broken.cookbook',mimeType:'application/octet-stream',buffer:Buffer.from('{')});
@@ -351,7 +351,7 @@ test('editor saves incomplete drafts, respects permissions and shares originals 
   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
   await page.setViewportSize({width:1280,height:850});
   await title.fill('Holiday toast');
-  await page.getByRole('link',{name:'My drafts'}).click();
+  await page.locator('.dock-nav').getByRole('link',{name:'My recipes'}).click();
   await page.getByRole('button',{name:'Keep editing'}).click();
   await expect(title).toHaveValue('Holiday toast');
   await page.locator('#recipe-form details.panel summary').first().click();

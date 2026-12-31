@@ -33,10 +33,14 @@
 .ownership{margin-top:3px}
 .ownership.mine{background:var(--hth-butter-bg)}
 .library .all-books{margin:12px 0;padding:10px 8px;color:var(--hth-primary)}
-.book-heading{display:flex;align-items:center;gap:18px;padding-bottom:24px;position:relative}
-.book-heading .book-cover{width:124px;aspect-ratio:4/3;border-radius:var(--hth-radius-card)}
-.book-heading p{margin-top:7px;font-size:0.9375rem}
-.book-more{position:relative;align-self:flex-start;margin-left:auto;flex:none}
+.book-heading{display:grid;grid-template-columns:minmax(120px,18%) minmax(0,1fr);gap:var(--hth-space-4) var(--hth-space-5);align-items:center;padding-bottom:var(--hth-space-5)}
+.book-heading .book-cover{grid-row:span 2;width:100%;aspect-ratio:4/3;border-radius:var(--hth-radius-card)}
+.book-heading p{margin-top:8px;font-size:1rem}
+.book-links,.contributor-filter{display:flex;flex-wrap:wrap;gap:var(--hth-space-3);align-items:center}
+.book-links .people-link{color:var(--hth-text);background:var(--hth-sage-bg);border-color:var(--hth-control-border)}
+.book-links .people-link:is(:hover,:active){background:var(--hth-selected-bg);text-decoration:underline}
+.contributor-filter{justify-content:space-between;margin-bottom:16px;font-weight:600}
+.book-more{position:relative;margin-left:auto}
 .book-more summary{display:flex;gap:6px;list-style:none}
 .book-more summary::-webkit-details-marker{display:none}
 .book-more summary::after{display:none}
@@ -92,17 +96,15 @@
  .book-copy{padding:10px 12px}
  .book-copy h3{font-size:1.1875rem}
  .library .book-copy p{font-size:0.8125rem}
- .book-heading{align-items:flex-start;gap:12px;padding-bottom:18px;padding-right:52px}
- .book-heading .book-cover{width:24%;height:auto}
- .book-heading p{font-size:0.8125rem}
- .book-more{position:absolute;top:0;right:0}
- .book-more summary{padding:0;min-width:44px;min-height:44px}
- .book-more summary span{display:none}
- .book-heading:has(.book-more[open]){padding-bottom:0;flex-wrap:wrap}
- .book-heading:has(.book-more[open])>div{flex:1;min-width:0}
- .book-more[open]{position:static;flex-basis:100%}
- .book-more[open] summary{position:absolute;right:0;top:0}
- .book-more[open] .book-menu{position:static;width:calc(100% + 52px);margin-bottom:16px}
+ .book-heading{grid-template-columns:28% minmax(0,1fr);align-items:start;gap:16px 12px}
+ .book-heading .book-cover{grid-row:auto;aspect-ratio:1}
+ .book-heading p{font-size:.875rem}
+ .book-links{grid-column:1/-1;gap:8px}
+ .book-links>a{flex:1 1 8rem;padding:10px 6px}
+ .book-more{width:100%}
+ .book-more summary{width:100%}
+ .book-more .book-menu{position:static;width:100%;margin-top:8px}
+
  .individual .catalogue{display:block;margin:0}
  .results-bar p{font-size:0.8125rem}
  .sort{font-size:0;gap:0}
@@ -113,7 +115,7 @@
  .shelf-actions .btn{gap:4px}
  .shelf-actions .app-icon{width:16px;height:16px}
 }
-.library .settings-link{margin-top:12px}
+.shelf-heading{flex-wrap:wrap}
 .library .recipe-card:has(.source-credit){display:flex;flex-direction:column}
 .library .recipe-card:has(.source-credit)>a{height:auto;flex:1}
 .library .recipe-card .source-credit{margin:4px 6px}

@@ -286,7 +286,9 @@ This is visual guidance only; use the approved page specifications for all behav
 | Recipe detail | Prioritise reading: neutral surfaces, Cocoa instructions and ingredients, clear headings. Use accents for categories and actions, not long paragraphs. |
 | Add recipe / import / review draft | Shared field and button styles, readable section groupings, clear progress and error feedback; use semantic Warning for uncertain extracted fields. Optional absent values must not look like errors. |
 | Groceries | Neutral list, legible quantities, checked-state indicator and accessible checkbox; avoid colouring each line arbitrarily. |
-| Our People / sharing | Consistent avatar and membership card styles, clear primary/secondary actions and permission labels. |
+| Our people | Use read-only cards with circular avatars or initials, clear role labels, contribution counts and a scoped View recipes action. |
+| Cookbook settings | Use a section picker and one visible panel. Keep deletion separate from routine actions. |
+| My recipes | Show personal drafts and published recipes in cookbook groups. Use text for review state and keep destructive actions distinct. |
 | Profile / settings | Standard form and menu styles, restrained dividers, distinct destructive actions. |
 | Drafts, offline, export/PDF and other existing pages | Use the same tokens and components, include clear status and meaningful feedback; printed recipes should favour ink readability and minimal decorative ink. |
 
@@ -346,7 +348,7 @@ References:
 Use friendly, concise, plain-language copy. The app is about food and people; warmth should come from welcome and contextual messaging rather than unnecessary text on every screen.
 
 - Use the existing brand name and friendly greeting (“What's cooking, Tara?” dynamically personalised).
-- Use familiar labels: Cookbooks, Add recipe, Groceries, Our People, My drafts, Import recipe, Download cookbook, Review your recipe.
+- Use familiar labels: Cookbooks, Add recipe, Groceries, My recipes, Our people, Cookbook settings, Import recipe, Download cookbook, Review your recipe.
 - Do not expose technical terms such as JSON, API errors or implementation details in user-facing copy.
 - Use actionable empty/error states (“We couldn't read enough of this recipe. Try a clearer photo or enter the details manually.”).
 - Keep cooking information accurate; do not sacrifice clarity for personality.
@@ -370,7 +372,7 @@ Use friendly, concise, plain-language copy. The app is about food and people; wa
 
 - [ ] Core Heirloom Kitchen colours are implemented consistently through one theme source.
 - [ ] Existing pages and shared components use semantic tokens rather than ad hoc colours.
-- [ ] Login, Cookbooks, individual recipe/cookbook, Add recipe/import, Groceries, Our People, profile/settings, drafts, offline and remaining accessible routes have been inspected.
+- [ ] Login, Cookbooks, individual recipe/cookbook, Add recipe/import, Groceries, Our people, Cookbook settings, profile/settings, My recipes, offline and remaining accessible routes have been inspected.
 - [ ] Primary, secondary and destructive actions are distinguishable and consistent throughout the app.
 - [ ] Default, hover, active, selected, focus, loading, disabled, error and empty states have been tested where relevant.
 - [ ] Text and meaningful UI control contrast meets WCAG 2.2 AA; colour is not the sole indicator of state.
@@ -400,6 +402,7 @@ Use [the shared theme](../app/src/theme.css) and the existing [shell](../app/src
 
 The [approved assets](../app/public/assets/) are final exports. Keep them unchanged. In `app/`, `npm run theme` updates the browser and manifest colors and PDF color tokens. The build automatically refreshes the offline cache. Follow [the repository checks](../AGENTS.md) and verify the logo at 320px, 390px, desktop and in print.
 
+- **1.3 cookbook navigation amendment** — Cookbooks, Add recipe, Groceries and My recipes form the bottom navigation. Our people and owner-only Settings belong to a cookbook. Both keep Cookbooks active. Reuse the [directory and settings styles](../app/src/people.css).
 - **1.3 editor amendment** — Moved Extra details above Ingredients and standardized field spacing and mobile step controls.
 - **1.3** — Adopted the approved honey-butter logo suite, responsive headers, stacked welcome artwork, monochrome printing and dedicated favicon and installation files. The UI palette remains unchanged.
 - **1.1** — Adopted Heirloom Kitchen across the light theme. Centralized brand, component and feedback roles, split decorative and control borders, and aligned offline assets and print colors.

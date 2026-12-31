@@ -1,0 +1,68 @@
+/* Cookbook directory, owner controls and the personal recipe list */
+.book-space,.book-space *{min-width:0;overflow-wrap:anywhere}
+.book-space .btn{min-width:min(44px,100%);min-height:44px}
+.book-space .app-icon{flex-shrink:0}
+.book-space .context-name{margin:var(--hth-space-4) 0 0;color:var(--hth-text-muted)}
+.context-name+h1{margin:var(--hth-space-2) 0 var(--hth-space-4)}
+.directory-intro,.directory-card footer,.delete-area,.personal-tabs{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--hth-space-3)}
+.directory-intro{color:var(--hth-text-muted);margin-bottom:var(--hth-space-5)}
+.directory-intro p,.directory-card p,.settings-panel p,.delete-area p,.personal-info p{margin:0;color:var(--hth-text-muted)}
+.directory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--hth-space-4)}
+.book-space .panel{margin:0}
+.directory-card{display:flex;flex-direction:column;gap:var(--hth-space-3)}
+.member-heading{display:flex;align-items:center;gap:var(--hth-space-4)}
+.member-heading h2{margin:0 0 var(--hth-space-2);font-size:1.5rem}
+.portrait,.role-badge,.recipe-status{background:var(--hth-sage-bg);color:var(--hth-on-accent);font-weight:650}
+.owner:is(.portrait,.role-badge){background:var(--hth-butter-bg)}
+.portrait{flex:none;display:grid;place-items:center;width:68px;aspect-ratio:1;border-radius:50%;font-size:1.25rem;overflow:hidden}
+.portrait img{width:100%;height:100%;object-fit:cover}
+.role-badge,.recipe-status{display:inline-flex;align-items:center;gap:var(--hth-space-2);font-size:.875rem;border-radius:var(--hth-radius-pill);padding:4px 12px;max-width:100%}
+.directory-card footer{border-top:1px solid var(--hth-divider);padding-top:var(--hth-space-4);margin-top:auto}
+.directory-card small,.member-heading small,.personal-info small{display:block}
+.settings-layout{display:grid;grid-template-columns:minmax(200px,23%) minmax(0,1fr);gap:var(--hth-space-5);align-items:start;margin-top:var(--hth-space-6)}
+.section-picker{display:grid;gap:var(--hth-space-2);border:1px solid var(--hth-divider);background:var(--hth-surface);border-radius:var(--hth-radius-card);padding:var(--hth-space-2)}
+.section-picker .btn{text-align:left;justify-content:flex-start;color:var(--hth-text);border-color:transparent;font-weight:550}
+.book-space .btn[aria-pressed=true]{color:var(--hth-text);background:var(--hth-sage-bg);box-shadow:inset 4px 0 var(--hth-primary);font-weight:700}
+.book-space .btn[aria-pressed=true]:is(:hover,:active){text-decoration:underline}
+.access-list,.invite-list{margin:var(--hth-space-5) 0;border-top:1px solid var(--hth-divider)}
+.access-row,.invite-list .invitation-row{display:flex;flex-wrap:wrap;gap:var(--hth-space-4);align-items:center;padding:var(--hth-space-4) 0;border-bottom:1px solid var(--hth-divider)}
+.access-row .portrait{width:52px;font-size:1rem}
+.access-row .member-heading,.invitation-row>div{flex:1 1 12rem}
+.access-row .member-role{font-size:.9375rem;font-weight:550;flex:0 1 11rem}
+.access-row .danger{align-self:flex-end;min-height:48px}
+#book-settings .cover-preview{display:block;width:min(100%,300px);aspect-ratio:4/3;object-fit:cover;margin:var(--hth-space-4) 0;border-radius:var(--hth-radius-card)}
+.delete-area{margin-top:var(--hth-space-7);padding:var(--hth-space-5) 0;border-top:1px solid var(--hth-divider)}
+.delete-area p{font-size:.9375rem;flex:1 1 16rem}
+#cookbook-import{margin:var(--hth-space-4) 0}
+#cookbook-import details{margin-top:var(--hth-space-4)}
+.personal-tabs{justify-content:flex-start;margin:var(--hth-space-5) 0 var(--hth-space-4)}
+.personal-filters,.personal-card{display:grid;gap:var(--hth-space-4);align-items:center}
+.personal-filters{grid-template-columns:2fr 1fr 1fr;align-items:end}
+.personal-filters .field{margin:0}
+.personal-card{grid-template-columns:120px 1fr minmax(160px,auto);background:var(--hth-surface);border:1px solid var(--hth-divider);border-radius:var(--hth-radius-card);padding:var(--hth-space-4);margin:var(--hth-space-3) 0}
+.personal-card .book-cover{aspect-ratio:4/3;border-radius:var(--hth-radius-control)}
+.personal-card img{position:absolute;width:100%;height:100%;object-fit:cover}
+.personal-info h3{margin-bottom:var(--hth-space-2)}
+.recipe-status{margin-top:var(--hth-space-2)}
+.recipe-status.review{color:var(--hth-warning);background:var(--hth-warning-bg)}
+.personal-actions{display:grid;gap:var(--hth-space-2)}
+.personal-actions .danger{margin-top:var(--hth-space-1)}
+@media(width < 960px){
+ .settings-layout{grid-template-columns:1fr;gap:var(--hth-space-4)}
+ .section-picker{grid-template-columns:repeat(2,minmax(0,1fr));background:none;border:none;padding:0}
+ .section-picker .btn{justify-content:center;text-align:center;border-color:var(--hth-control-border);padding-inline:8px}
+}
+@media(width < 768px){
+ .book-space .panel{padding:var(--hth-space-4)}
+ .directory-grid,.personal-filters{grid-template-columns:1fr}
+ .directory-card footer .btn,.access-row .btn,.settings-panel .btn,.delete-area .btn{width:100%}
+ .member-heading{gap:var(--hth-space-3)}
+ .member-heading h2{font-size:1.375rem}
+ .portrait{width:52px;font-size:1rem}
+ .access-row .member-role{flex-basis:100%}
+ .invite-list .invitation-row>div{flex-basis:auto}
+ .personal-card{grid-template-columns:24% minmax(0,1fr);gap:var(--hth-space-3)}
+ .personal-actions{grid-column:1/-1}
+ .personal-tabs .btn{flex:1 1 7rem;padding-inline:6px}
+}
+@media(width < 360px){.section-picker,.personal-card{grid-template-columns:1fr}.personal-card .book-cover{width:5rem}}

@@ -19,7 +19,7 @@ test('recipes, cooking, groceries and comments remain usable on small screens',a
  await page.getByRole('button',{name:'Add to groceries'}).click();await expect(page.locator('.grocery-list')).toContainText('500 g pasta');await noOverflow(page);
  await page.getByLabel('Add an item').fill('Fresh bread');await page.getByRole('button',{name:'Add',exact:true}).click();await expect(page.locator('.grocery-list')).toContainText('Fresh bread');
  await page.locator('[data-grocery]').first().check();await expect(page.locator('#grocery-count')).toContainText('1 of');
- await page.getByRole('link',{name:'Our people',exact:true}).click();await expect(page.locator('.person')).toHaveCount(4);await noOverflow(page);expect(errors).toEqual([]);
+ await page.locator('.dock-nav a[href="#book"]').click();await page.locator('.cookbook-card').first().click();await page.getByRole('link',{name:/Our people/}).click();await expect(page.locator('.directory-card')).toHaveCount(4);await noOverflow(page);expect(errors).toEqual([]);
 });
 test('profile preferences and recipe editing persist without crowded controls',async({page})=>{
  await page.goto('/');await page.getByRole('link',{name:'Your profile'}).click();await expect(page.getByRole('heading',{name:'Your profile'})).toBeVisible();await noOverflow(page);

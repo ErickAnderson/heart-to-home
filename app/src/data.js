@@ -22,12 +22,12 @@ export async function select(table,filters={}){
  if(client){
   // A library can span more than one API page. Read it in a stable order
   // before applying the user's category, sort and ten-recipe page.
-  const paged=table==='recipe_categories'||table==='recipes'||table==='cookbooks';
+  const paged=table==='recipe_categories'||table==='recipes'||table==='cookbooks'||table==='members'||table==='invites';
   const size=500;
   for(let start=0;;start+=size){
    let q=client.from(table).select('*');
    for(const [k,v]of Object.entries(filters))q=q.eq(k,v);
-   if(paged)q=q.order('id').range(start,start+size-1);
+   if(paged)q=(table==='members'?q.order('cookbook_id').order('user_id'):q.order('id')).range(start,start+size-1);
    const {data,error}=await q;if(error)throw error;
    rows.push(...data);
    if(!paged||data.length<size)break;
@@ -90,12 +90,13 @@ export async function deleteCount(book){
  if(error)throw error;
  return data;
 }
-export async function setRole(book,user,role){
+export async function setRole(book,user,role,previous){
  if(client){
-  const {error}=await client.from('members').update({role}).eq('cookbook_id',book).eq('user_id',user).select().single();
+  const {error}=await client.from('members').update({role}).eq('cookbook_id',book).eq('user_id',user).eq('role',previous).select().single();
   if(error)throw error;
  }else{
   const row=state.members.find(m=>m.cookbook_id===book&&m.user_id===user);
+  if(row?.role!==previous)throw Error('Check this member’s access and try again.');
   row.role=role;await persist();
  }
 }
@@ -112,4 +113,43 @@ export async function uploadCover(images,book){
 }
 export async function removeCover(book,path){
  if(client&&path?.startsWith(book+'/covers/'))await client.storage.from('recipes').remove([...new Set([path,path.replace('/full.','/thumb.')])]);
+}
+
+// A filtered delete can succeed without touching any rows under row security.
+export async function removeExact(table,filters){
+ if(!client){
+  if((await select(table,filters)).length!==1)throw Error('This item is no longer available.');
+  return remove(table,filters);
+ }
+ let q=client.from(table).delete();
+ for(const [key,value] of Object.entries(filters))q=q.eq(key,value);
+ const {error}=await q.select(table==='members'?'user_id':'id').single();
+ if(error)throw error;
+}
+
+async function removeUnused(bucket,paths){
+ if(!client)return;
+ const unused=[];
+ for(const path of new Set(paths.filter(Boolean))){
+  const {data,error}=await client.rpc('unused_upload',{bucket,path});
+  if(!error&&data===true)unused.push(path);
+ }
+ if(unused.length)await client.storage.from(bucket).remove(unused);
+}
+export async function removeContribution(recipe){
+ const {id,status,author_id,cookbook_id,revision,photo_path}=recipe;
+ const originals=await select('recipe_attachments',{recipe_id:id});
+ await removeExact('recipes',{id,status,author_id,cookbook_id,revision});
+ // Never remove media before the revision and access checks have succeeded.
+ await Promise.allSettled([
+  removeUnused('attachments',originals.flatMap(a=>[a.original_path,a.edited_path])),
+  removeUnused('recipes',[photo_path,photo_path?.replace('/full.','/thumb.')])
+ ]);
+}
+
+export async function deleteCookbook(book,expected_count){
+ if(!client)return removeExact('cookbooks',{id:book.id,owner_id:book.owner_id});
+ const {error}=await client.rpc('delete_confirmed_cookbook',{book:book.id,expected_name:book.name,expected_count});
+ if(error)throw error;
+ await removeCover(book.id,book.cover_path).catch(()=>{});
 }

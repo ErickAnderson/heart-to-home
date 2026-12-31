@@ -3,10 +3,10 @@ import {escapeHTML as e} from './domain.js';
 import {units,parseIngredient,normalizeIngredients,validateIngredients,originalSystem} from './ingredients.js';
 import {featureDialog} from './feature-dialog.js';
 
-export function confirmChange(title,message,label,safe='Cancel'){
+export function confirmChange(title,message,label,safe='Cancel',destructive=true){
  const dialog=featureDialog(title,`<p>${e(message)}</p><div class="form-actions">
   <button class="btn btn-primary" type="button">${icon('back')}${e(safe)}</button>
-  <button class="btn btn-outline danger" type="button">${icon('trash')}${e(label)}</button></div>`);
+  <button class="btn btn-outline ${destructive?'danger':''}" type="button">${icon(destructive?'trash':'check')}${e(label)}</button></div>`);
  const [cancel,confirm]=dialog.querySelectorAll('.form-actions button');
  cancel.focus();cancel.onclick=()=>dialog.close();confirm.onclick=()=>dialog.close('confirmed');
  return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirmed'),{once:true}));

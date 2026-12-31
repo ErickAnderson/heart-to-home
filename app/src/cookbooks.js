@@ -17,7 +17,7 @@ export function invitationToken(value){
 
 export function libraryResults(recipes,state,favourites,catalog,people=new Map(),books=new Map()){
  const query=key(state.query);
- const matches=recipes.filter(r=>(!state.favourites||favourites.has(r.id))&&
+ const matches=recipes.filter(r=>(!state.contributor||r.author_id===state.contributor)&&(!state.favourites||favourites.has(r.id))&&
   (!query||key([r.title,people.get(r.author_id)?.name,books.get(r.cookbook_id)?.name,...r.ingredients.map(ingredientText),...(r.categories||[]),...(r.tags||[])].join(' ')).includes(query)));
  const options=catalog.map(label=>({label,id:key(label),count:0}));
  const allowed=new Map(options.map(option=>[option.label,option]));
@@ -69,13 +69,13 @@ function pager({page,pages,start,total,rows}){
   ${button(page+1,icon('next'),'Next page')}</nav>
   <p class="page-info">Showing ${start+1}–${start+rows.length} of ${total} recipes</p>`;
 }
-function moreMenu(connected){
- return `<details class="book-more"><summary class="btn btn-outline" aria-label="Cookbook options">${icon('options')}<span>More</span></summary>
+function moreMenu(owned){
+ return `<details class="book-more"><summary class="btn btn-outline" aria-label="More cookbook options">${icon('options')}<span>More</span></summary>
   <div class="book-menu">
    <button class="btn btn-ghost" data-library="favourites" aria-pressed="false">${icon('favourite')}Favorites</button>
 
    <button class="btn btn-ghost" data-action="pdf-export">${icon('pdf-export')}Make cookbook PDF</button>
-   ${connected?`<a class="btn btn-ghost" href="#drafts">${icon('drafts')}My drafts</a>`:''}
+   ${owned?'':`<button class="btn btn-outline danger" data-action="leave-book">${icon('leave-book')}Leave cookbook</button>`}
    <a class="btn btn-ghost" href="#offline">${icon('offline')}Saved offline</a>
   </div></details>`;
 }
@@ -132,6 +132,7 @@ function landing(profile,books,connected){
   <div class="categories" role="group" aria-label="Recipe categories"></div>
   <section class="shelf"><div class="shelf-heading">
    <div><h2>Your cookbooks</h2><p>${count(books.length,'cookbook')}</p></div>
+   <a class="btn btn-outline" href="#my-recipes">${icon('drafts')}My recipes</a>
    <div class="shelf-actions">
     <button class="btn btn-primary" data-library="new-book" aria-controls="new-book" aria-expanded="false">${icon('plus')}Create a cookbook</button>
     <button class="btn btn-outline" data-library="join-book" aria-controls="join-book" aria-expanded="false">${icon('invite')}Join a cookbook</button>
@@ -140,27 +141,33 @@ function landing(profile,books,connected){
    ${books.length?'<div class="cookbook-grid"></div>':`<div class="library-empty">${icon('book')}<h2>Make room at your table.</h2><p>Create your first private cookbook or join one with an invitation from a friend.</p></div>`}
   </section>`;
 }
-function individual(book,owner,n,editable,connected,owned){
+function individual(book,owner,n,editable,memberCount,owned){
  return `<a class="btn btn-ghost all-books" href="#book">${icon('back')}All cookbooks</a>
   <section class="book-heading">${cover(book.cover_path)}
    <div><h1>${e(book.name)}</h1><p>By ${e(owner)} · ${count(n)}</p>${book.description?`<p>${e(book.description)}</p>`:''}
-   ${owned?`<a class="btn btn-outline settings-link" href="#people">${icon('admin')}Settings</a>`:''}</div>
-   ${moreMenu(connected)}
+   </div>
+   <div class="book-links">
+    <a class="btn btn-outline people-link" href="#book/${book.id}/people">${icon('people')}Our people · ${memberCount}</a>
+    ${owned?`<a class="btn btn-outline" href="#book/${book.id}/settings">${icon('admin')}Settings</a>`:''}
+    ${moreMenu(owned)}
+   </div>
   </section>
   ${!n?`<section class="library-empty">${icon('favourite')}<h2>Every cookbook starts somewhere.</h2>
    ${editable?`<p>Add your first recipe and start collecting the food and stories you love.</p><a class="btn btn-primary" href="#edit">${icon('plus')}Add the first recipe</a>`:
    '<p>The first recipe will appear here when someone shares it with the cookbook.</p>'}</section>`:''}`;
 }
 
-export function renderLibrary({shell,catalog,books,book,recipes,people,profile,editable,connected,favourites,photo,restore,onOpen}){
+export function renderLibrary({shell,catalog,books,book,recipes,people,profile,editable,connected,roster,favourites,photo,restore,onOpen}){
  const params=new URLSearchParams(location.hash.split('?')[1]);
  const state=restore||{query:'',category:book?params.get('cat')||'':'',all:false,favourites:!!book&&params.has('favorites'),
   sort:!book||params.get('sort')==='az'?'name':'recent',page:book?Math.max(1,parseInt(params.get('page'),10)||1):1};
+ const contributor=book&&roster.find(p=>p.id===params.get('by'));
+ state.contributor=contributor?.id;
  const bookMap=new Map(books.map(b=>[b.id,b]));
  const owner=b=>people.get(b.owner_id)?.name||'Owner';
  const hasRecipes=!book||recipes.length>0;
  shell(`<div class="library ${book?'individual':'landing'}">
-  ${book?individual(book,owner(book),recipes.length,editable,connected,book.owner_id===profile.id):landing(profile,books,connected)}
+  ${book?individual(book,owner(book),recipes.length,editable,roster.length,book.owner_id===profile.id):landing(profile,books,connected)}
   ${hasRecipes?`<div class="catalogue">
    ${book?'<div class="categories" role="group" aria-label="Recipe categories"></div>':''}
    <section class="results"><div class="results-bar">
@@ -210,6 +217,7 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
   if(!data.options.some(c=>c.id===state.category))state.category='';
   if(book){
    const query=new URLSearchParams();
+   if(state.contributor)query.set('by',state.contributor);
    if(state.category)query.set('cat',state.category);
    if(state.sort==='name')query.set('sort','az');
    if(data.page>1)query.set('page',data.page);
@@ -232,7 +240,8 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
   const label=state.favourites?(state.category?'Favorites · '+data.title:'Favorites'):data.title;
   summary.innerHTML=`<h2>${e(label)}</h2><p>${count(data.total)}</p>`;
   const reset=`<button class="btn btn-outline" data-library="clear">${icon('close')}Clear filters</button>`;
-  list.innerHTML=(state.favourites?reset:'')+(data.total?
+  list.innerHTML=(state.contributor?`<div class="contributor-filter">Recipes added by ${e(contributor.name)}
+    <button class="btn btn-outline" data-library="clear-person">${icon('close')}Clear contributor</button></div>`:'')+(state.favourites?reset:'')+(data.total?
    `<div class="recipe-grid">${data.rows.map(r=>recipeCard(r,book?null:bookMap.get(r.cookbook_id),people.get(r.author_id)?.name)).join('')}</div>${pager(data)}`:
    `<div class="library-empty">${icon('search')}<h3>${state.favourites?'No favorites here yet.':'No recipes found.'}</h3>
     <p>${state.favourites?'Save a favorite from a recipe to find it here.':'Try another recipe name or ingredient, or clear the filters.'}</p></div>`);
@@ -268,8 +277,10 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
    if(library==='cancel')previous?.focus();
   }else if(category!==undefined){
    state.all=!category;state.category=category;state.page=1;update();
+  }else if(library==='clear-person'){
+   state.contributor=null;state.page=1;update();summary.focus();
   }else if(library==='clear'){
-   Object.assign(state,{query:'',category:'',all:false,favourites:false,page:1});
+   Object.assign(state,{query:'',category:'',all:false,favourites:false,contributor:null,page:1});
    clearTimeout(timer);if(search)search.value='';
    update();(search||find('[data-category]')).focus();
   }else if(page){

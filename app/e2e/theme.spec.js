@@ -89,3 +89,57 @@ test('brand link adapts to the header and uses monochrome artwork in print',asyn
  await page.keyboard.press('Enter');
  await expect(page.locator('.cookbook-card').first()).toBeVisible();
 });
+test('cookbook people, settings and personal recipes reflow with accessible controls',async({page},info)=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/#people');
+ await expect(page).toHaveURL(/#book$/);
+ await expect(page.locator('.dock-nav a')).toHaveText(['Cookbooks','Add recipe','Groceries','My recipes']);
+ await page.goto('/#book');
+ await page.reload();
+ await page.locator('.cookbook-card').first().click();
+ const first=page.locator('.book-heading h1');
+ await expect(first).toBeVisible();
+ const review=async name=>{
+  await page.evaluate(()=>document.fonts.ready);
+  const initial=page.viewportSize();
+  const widths=info.project.name==='desktop'?[1280,768]:info.project.name==='phone'?[396,390,375]:[320];
+  for(const width of widths){
+   await page.setViewportSize({width,height:900});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   if([1280,396].includes(width)){
+    await page.setViewportSize({width,height:await page.evaluate(()=>document.documentElement.scrollHeight)});
+    await page.screenshot({path:info.outputPath(name+'-'+width+'.png'),animations:'disabled',fullPage:true});
+   }
+   await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  }
+  await page.setViewportSize(initial);
+  await scan(page);
+ };
+ await review('cookbook');
+ await page.getByRole('link',{name:/Our people · 4/}).click();
+ await expect(page.locator('.directory-card')).toHaveCount(4);
+ await expect(page.locator('.directory-card h2')).toHaveText(['Erick','Haley','Sandy','Tara']);
+ await expect(page.locator('.dock-nav [aria-current]')).toHaveText('Cookbooks');
+ await expect(page.locator('main select,main [data-setting]')).toHaveCount(0);
+ await review('people');
+ await page.getByRole('link',{name:'Back to cookbook'}).click();
+ await page.getByRole('link',{name:'Settings'}).click();
+ await expect(page.locator('#book-settings')).toBeVisible();
+ await page.getByLabel('Cookbook name',{exact:true}).fill('Changed name');
+ await page.getByRole('button',{name:'Manage members'}).press('Enter');
+ await expect(page.locator('.access-row')).toHaveCount(4);
+ await review('members');
+ await page.getByRole('button',{name:'Cookbook details'}).click();
+ await expect(page.getByLabel('Cookbook name',{exact:true})).toHaveValue('Changed name');
+ await page.locator('.dock-nav a[href="#my-recipes"]').click();
+ await expect(page.getByRole('button',{name:'Keep editing'})).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(page.getByLabel('Cookbook name',{exact:true})).toHaveValue('Changed name');
+ await page.locator('.dock-nav a[href="#my-recipes"]').click();
+ await page.getByRole('button',{name:'Discard changes'}).click();
+ await page.getByRole('button',{name:/Published \(/}).click();
+ await expect(page.locator('.personal-card').first()).toBeVisible();
+ await review('my-recipes');
+});

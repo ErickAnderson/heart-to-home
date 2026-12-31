@@ -42,7 +42,7 @@ export function entryMarkup({r,choices,destination,catalog,connected,online,fiel
  const extra=r.servings!=null||r.minutes!=null||r.cook_minutes!=null||r.prep_minutes!=null||r.tags?.length||r.entry_measurements||review;
  const system=r.entry_measurements||(r.id?originalSystem(r.ingredients||[]):'auto');
  return `<div class="editor-heading"><h1>${review?'Review your recipe':r.id?'Edit recipe':'Add a recipe'}</h1>
- ${connected?`<a class="btn btn-outline" href="#drafts">${icon('drafts')}My drafts</a>`:''}</div>
+ ${connected?`<a class="btn btn-outline" href="#my-recipes">${icon('drafts')}My recipes</a>`:''}</div>
  <label class="field">${published?'Cookbook':'Add to cookbook'}<select form="recipe-form" name="destination" id="destination" class="select" required ${published?'disabled':''}>
  <option value="">Choose a cookbook</option>${choices.map(b=>`<option value="${e(b.id)}" ${b.id===destination?'selected':''}>${e(b.name)}</option>`).join('')}</select></label>
  <p class="hint destination-name"></p>

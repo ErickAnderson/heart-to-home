@@ -23,7 +23,7 @@ Open http://localhost:5173. The server also prints a network URL for testing on 
 - Open a cookbook to browse ten recipes at a time. Choose a category and sort by Newest or A to Z. Bookmark the page to keep its filters. Owners can open **Settings** to change the name, description, cover and membership. **More** opens favorites, PDF export, private drafts and offline copies. Pick one or more categories when saving recipes or private drafts. URL and file imports without a matching category can wait until review. Older uncategorized recipes can still be read.
 - **Your profile → Admin** lets app admins append categories and view or delete published recipes across cookbooks. This gives no access to other people’s drafts, originals or family membership lists. Cookbook ownership alone grants no app-wide permissions.
 - Optional comma-separated tags appear on recipe pages and in search. The editor accepts up to ten distinct tags of 30 characters each. Matching ignores case and extra spaces and reuses spellings from recipes visible to the writer in that cookbook.
-- Private drafts saved to the signed-in uploader’s account, with My drafts and an explicit Publish action. No browser-only draft substitute is used.
+- Private drafts saved to the signed-in uploader’s account, under My recipes → Drafts and an explicit Publish action. No browser-only draft substitute is used.
 - Profile name, photo, city/town and country; location is displayed as `Erick — Indaiatuba 🇧🇷` beside contributions.
 - Personal ingredient preferences: **Grams & mL** / **Cups & spoons**, separate **°C / °F** oven setting. No country-based defaults. Approximate 250 mL cups, 15 mL tablespoons and 5 mL teaspoons; known ingredient densities only. Unknown weights remain weights.
 - Serving/yield scaling, including cookies/pieces, ranges and unquantified ingredients. Original quantities remain unchanged; cooking times aren't scaled.
@@ -137,7 +137,7 @@ Ingredients are structured rows: ingredient, amount (including fractions), unit 
 **Authenticated features use real accounts, not the local-review identity:**
 
 - Only an author with Owner or Contributor access can edit a recipe. Owners can delete published member recipes. Viewers cannot change recipes. Database policies enforce these rules. A separate admin function limits cross-cookbook moderation to published recipes.
-- Imports create private drafts visible only to the uploader. **My drafts** survives sign-out and reload. **Publish recipe** updates the existing draft after review. Unreadable recipes offer a retry, copied text or manual entry.
+- Imports create private drafts visible only to the uploader. **My recipes → Drafts** survives sign-out and reload. **Publish recipe** updates the existing draft after review. Unreadable recipes offer a retry, copied text or manual entry.
 - The authenticated Supabase function reads public recipe URLs. It checks robots.txt for each destination, validates public network addresses, and rejects detected login and paywall gates. It reads Schema.org Recipe JSON-LD and microdata first, then fills gaps using visible recipe cards and labeled sections. It never downloads the source photos. Pages that need JavaScript or block the importer can be entered by hand or pasted with the original link retained.
 - URL imports open immediately as uploader-only drafts. Missing values are highlighted. Review the yield, categories and ingredient quantities before publishing. Source links include the website and the original author when available.
 - The default interface language and date formatting use US English. The measurement and temperature preferences remain independent.
@@ -172,7 +172,7 @@ The linked free project is `heart-to-home` (`scnohaeotjkepgenthdr`). The website
 
 The schema migrations and the authenticated `import-recipe` Edge Function are deployed. Recipe and avatar buckets are private. The Pages build uses the repository's public connection variables; no privileged credential is included in the browser build.
 
-Create an account on the website, create a cookbook, then use **Our people → Create invitation link** to invite another account. Browser-only review data remains on its original device and is not automatically uploaded. Export/import recipes if you want to move it.
+Create an account on the website, create a cookbook, then use **Settings → Invitations → Create invitation link** to invite another account. Browser-only review data remains on its original device and is not automatically uploaded. Export/import recipes if you want to move it.
 
 ### Run hosted checks deliberately
 
@@ -220,3 +220,11 @@ npm run test:e2e:pwa
 ```
 
 The PWA check builds against `.env.backend`, serves a production preview on 5177, disables networking and reloads the installed service-worker shell. It verifies cached covers/originals, cooking, PDF fonts/downloads and sign-out cleanup. Upgrade checks start with a legacy worker, install the new shell and verify automatic reload; unfinished form entries defer reload until the user saves/reopens. Backend checks exercise draft/attachment permissions, immutable originals, viewer restrictions, fractional and concurrent grocery merges, image/PDF crop-and-rotate, drag ordering and 320/390/1280px layouts. Backend/PWA artifacts stay in ignored `_internal_notes/`.
+
+## Cookbook people, settings and personal recipes
+
+- Open a cookbook and choose **Our people** (`#book/{id}/people`) for its read-only directory. Shared profile fields are limited to the display name, location and avatar. Contribution counts and filters use the signed-in contributor's identity and published recipes in that cookbook. Old `#people` bookmarks prompt for a cookbook.
+- Only the owner can open **Settings** (`#book/{id}/settings`). Separate sections cover details, membership, invitations and cookbook files. Revoking a link deletes that invitation without removing existing members. Existing expiry dates remain in force. If clipboard access fails, select the displayed link and copy it manually.
+- Contributors and viewers can leave via **More**. Published recipes retain their credit. Private drafts remain available in **My recipes** under Unassigned recipes until the author chooses a writable destination. Deleting a whole cookbook is separate and permanently removes its recipes, including drafts.
+- **My recipes** opens Drafts (`#my-recipes`, also `#drafts`) or Published (`#my-recipes/published`). Only the author's own contributions appear here. Copying between cookbooks remains a future enhancement.
+- Apply the cookbook people migration before releasing the frontend. Local regression coverage includes `npm run test:e2e:backend -- --grep "cookbook routes"` for multi-account access and `npm run test:e2e -- --grep "cookbook people"` for responsive layout, keyboard behavior and accessibility.
