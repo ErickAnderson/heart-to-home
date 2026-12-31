@@ -292,6 +292,12 @@ This is visual guidance only; use the approved page specifications for all behav
 
 For newly introduced pages, start with existing heading, card, control, navigation and status patterns. Add a reusable component variant only when the existing system genuinely cannot support a new need. Do not introduce route-specific palettes.
 
+### Recipe editor layout
+
+Keep the optional, collapsible Extra details panel between Recipe details and Ingredients. In the [shared editor](../app/src/recipe-entry.css), use 8px (`--hth-space-2`) between a heading, its hint and the first field. Leave 16px (`--hth-space-4`) before related actions. Instructions span the available width and show at least six lines, including during draft review.
+
+Below 768px, stack sections in one column. Amount and unit may share a row. Arrange steps spans the full column and is at least 44px tall. Support both touch dragging and move up/down buttons.
+
 ## 8. Accessibility and verified colour pairings
 
 Target **WCAG 2.2 AA**, including text and non-text contrast, keyboard access, visible focus, responsive reflow, labels and status feedback.
@@ -394,5 +400,6 @@ Use [the shared theme](../app/src/theme.css) and the existing [shell](../app/src
 
 The [approved assets](../app/public/assets/) are final exports. Keep them unchanged. In `app/`, `npm run theme` updates the browser and manifest colors and PDF color tokens. The build automatically refreshes the offline cache. Follow [the repository checks](../AGENTS.md) and verify the logo at 320px, 390px, desktop and in print.
 
+- **1.3 editor amendment** — Moved Extra details above Ingredients and standardized field spacing and mobile step controls.
 - **1.3** — Adopted the approved honey-butter logo suite, responsive headers, stacked welcome artwork, monochrome printing and dedicated favicon and installation files. The UI palette remains unchanged.
 - **1.1** — Adopted Heirloom Kitchen across the light theme. Centralized brand, component and feedback roles, split decorative and control borders, and aligned offline assets and print colors.

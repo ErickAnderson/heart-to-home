@@ -12,7 +12,20 @@
 @media(hover:hover){.entry-method label:hover,.import-box summary:hover{border-color:var(--hth-primary);background:var(--hth-secondary-hover-bg)}}
 #recipe-form,#recipe-form .panel,.entry-method,.import-box{min-width:0;overflow-wrap:anywhere}
 #recipe-form :is(input,select,textarea),.import-box :is(input,textarea),#destination{font-size:1rem;min-width:0;max-width:100%}
-#recipe-form .panel>h2:first-child{margin-top:0}
+/* Use the same rhythm for section introductions, fields and their actions. */
+#recipe-form .panel>:is(h2,h3,.hint,h3+p),#recipe-form details.panel[open]>summary{margin:0 0 var(--hth-space-2)}
+#recipe-form .panel>:is(.field,.category-picker,.recipe-basics){margin:0 0 var(--hth-space-4)}
+#recipe-form .panel>.field:has(+.hint),#recipe-form .category-picker legend{margin-bottom:var(--hth-space-2)}
+#recipe-form .recipe-basics{row-gap:var(--hth-space-4)}
+#recipe-form .recipe-basics>.field{margin:0}
+#recipe-form .panel>[data-total]{margin-bottom:var(--hth-space-4)}
+#recipe-form .panel>.field:last-child{margin-bottom:0}
+#recipe-form .ingredient-section{margin:0}
+#recipe-form .ingredient-section+.ingredient-section{margin-top:var(--hth-space-4)}
+#recipe-form .ingredient-editor-row:first-child{padding-top:0}
+/* Keep six lines plus the shared field padding and borders when resized. */
+#method-text{width:100%;margin:0;min-height:calc(6lh + var(--hth-space-5))}
+#recipe-form .panel>.btn:not([data-total]),#recipe-form .section-add{margin-top:var(--hth-space-4)}
 #recipe-form details.panel>summary{font:normal 1.625rem/1.25 var(--hth-font-heading);padding:6px 0}
 #recipe-form details.panel small{font:normal .9375rem/1.4 var(--hth-font-body);color:var(--hth-text-muted)}
 .import-box details{border-top:1px solid var(--hth-divider);margin:0;padding:8px 0}
@@ -31,31 +44,30 @@
 #recipe-form .row-tools button.danger{font-size:.875rem}
 .ingredient-editor-row:only-child [data-move],.ingredient-section:only-child>.section-editor-heading [data-move]{display:none}
 .ingredient-section:has([data-section]) .section-add{display:inline-flex}
-.section-editor-heading{margin-top:16px}
+.section-editor-heading{margin:0 0 var(--hth-space-4)}
 .editor-actions{flex-direction:column;align-items:stretch;margin:16px 0 32px;gap:12px}
 .editor-actions [data-action=discard]{align-self:center;margin-top:8px}
 #original-tools .form-actions,.editor-actions{max-width:100%}
 #recipe-form :is(input,textarea,select,button),#destination{scroll-margin-block:96px 148px}
-#recipe-form [data-action=remove-photo]{margin:8px 0}
 #recipe-form .upload-preview{max-width:100%;object-fit:contain}
 .recipe-detail .byline{flex-wrap:wrap;overflow-wrap:anywhere}
 .recipe-credit{font-weight:600;color:var(--hth-primary)}
 @media(min-width:720px){.destination-name{display:none}.entry-method label{padding:20px}}
-@media(max-width:740px){
+@media(width < 768px){
  #recipe-form .ingredient-editor-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  #recipe-form .ingredient-editor-row>label:is(:first-child,:nth-child(4)){grid-column:1/-1}
  #recipe-form .recipe-basics{grid-template-columns:minmax(0,1fr)}
- #recipe-form .panel{padding:16px;margin:16px 0}
- .entry-method>div{gap:8px}
+ #recipe-form .panel{padding:var(--hth-space-4);margin:var(--hth-space-4) 0}
+ .entry-method>div{grid-template-columns:minmax(0,1fr);gap:var(--hth-space-2)}
  .entry-method label{padding:12px}
  .entry-method strong{font-size:1.125rem}
  .entry-method label span{font-size:.875rem}
  .row-tools{justify-content:flex-start}
- #recipe-form .form-actions>.btn,.import-box details>.btn{width:100%}
+ .section-editor-heading{flex-direction:column;align-items:stretch}
+ #recipe-form .panel>.btn,#recipe-form .form-actions>.btn,.section-add,.import-box details>.btn{width:100%;min-height:44px}
 }
 @media(max-width:360px){
  #recipe-form .ingredient-editor-row{grid-template-columns:minmax(0,1fr)}
- .entry-method>div{grid-template-columns:minmax(0,1fr)}
 }
-#recipe-form .form-actions,.import-box .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:12px;margin:12px 0 0;border:0}
+#recipe-form .form-actions,.import-box .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0;margin:var(--hth-space-4) 0 0;border:0}
 #recipe-form .form-actions>.btn,.import-box .form-actions>.btn{min-height:44px}

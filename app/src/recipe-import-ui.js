@@ -29,7 +29,7 @@ function showPhotoChecks(form,review){
  // Example quantities and preparation notes can be mistaken for source facts.
  for(const input of form.querySelectorAll('[placeholder]'))input.removeAttribute('placeholder');
  const method=form.elements.steps;
- method.rows=Math.max(5,Math.min(24,method.value.split('\n').length+3));
+ method.rows=Math.max(6,Math.min(24,method.value.split('\n').length+3));
  const fields=new Set(['title','yield_unit','servings','steps','minutes','cook_minutes','prep_minutes','source_author']);
  for(const [index,check] of review.checks.entries()){
   if(typeof check?.field!=='string'||typeof check.message!=='string')continue;

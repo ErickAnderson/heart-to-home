@@ -58,11 +58,6 @@ export function entryMarkup({r,choices,destination,catalog,connected,online,fiel
  ${field('Recipe photo (optional)','photo','','file','accept="image/jpeg,image/png,image/webp"')}
  <p class="hint">Choose a photo of the finished dish. Select another photo to replace it.</p><img id="photo-preview" class="upload-preview" alt="Recipe photo preview" hidden>
  ${action('Remove recipe photo','remove-photo','hidden','btn-outline danger')}</section>
- <section class="panel"><h2>Ingredients</h2><p class="hint">Add at least one ingredient. Leave amounts and units blank if you don’t need them.</p>
- <div id="ingredient-editor"></div><div class="form-actions">${action('Add ingredient','add-ingredient','','btn-outline')}${action('Add ingredient section','add-section','','btn-outline')}</div></section>
- <section class="panel"><h2><label for="method-text">Instructions</label></h2><p id="method-help" class="hint">Enter one step per line. At least one step is required.</p>
- <textarea class="textarea" name="steps" id="method-text" rows="6" aria-describedby="method-help" required>${e((r.steps||[]).join('\n'))}</textarea>
- ${action('Arrange steps','reorder-steps','','btn-outline')}</section>
  <details class="panel" ${extra?'open':''}><summary>Extra details <small>(optional)</small></summary>
  <div class="recipe-basics">
  ${field('Yield','servings',r.servings??'','number','min="0.25" max="1000" step="0.25"')}
@@ -74,6 +69,11 @@ export function entryMarkup({r,choices,destination,catalog,connected,online,fiel
  <p class="hint" id="tags-help">Separate tags with commas. Add up to 10 tags, 30 characters each.</p>
  <label class="field">Original measurements<select class="select" name="entry_measurements" aria-label="Original measurements">
  ${Object.entries({auto:'Detect from ingredients',metric:'Metric',home:'Home'}).map(([key,label])=>`<option value="${key}" ${system===key?'selected':''}>${label}</option>`).join('')}</select></label></details>
+ <section class="panel"><h2>Ingredients</h2><p class="hint">Add at least one ingredient. Leave amounts and units blank if you don’t need them.</p>
+ <div id="ingredient-editor"></div><div class="form-actions">${action('Add ingredient','add-ingredient','','btn-outline')}${action('Add ingredient section','add-section','','btn-outline')}</div></section>
+ <section class="panel"><h2><label for="method-text">Instructions</label></h2><p id="method-help" class="hint">Enter one step per line. At least one step is required.</p>
+ <textarea class="textarea" name="steps" id="method-text" rows="6" aria-describedby="method-help" required>${e((r.steps||[]).join('\n'))}</textarea>
+ ${action('Arrange steps','reorder-steps','','btn-outline')}</section>
  <details class="panel recipe-extras" ${r.source_url||r.source_name||r.source_author||r.story||r.original_id||checks?.checks.some(c=>c.field==='source_author')?'open':''}>
  <summary>Make it yours <small>(optional)</small></summary>
  ${area('The story behind it (optional)','story',r.story||'')}
