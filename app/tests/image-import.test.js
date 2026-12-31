@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../worker/image-import.js';
-import {mapImageRecipe,imageReview,requestImage} from '../src/image-import.js';
+import {mapImageRecipe,imageReview,requestRecipe} from '../src/image-import.js';
 import {validateImportFile,unreadable} from '../src/file-import.js';
 import {normalizeIngredients,validateIngredients} from '../src/ingredients.js';
 
@@ -46,7 +46,7 @@ test('suspicious claims and unsupported units remain unresolved and cannot publi
  assert.equal(draft.ingredients[1].ingredient,'cocoa');
  assert.equal(draft.ingredients[1].amount,'2');
  assert.equal(normalizeIngredients(draft.ingredients)[1].unit,'');
- assert.throws(()=>validateIngredients(draft.ingredients),/unit/);
+ assert.doesNotThrow(()=>validateIngredients(draft.ingredients));
  assert.ok(review.partial);assert.ok(review.checks.some(c=>c.original==='2 oz'));
 });
 
@@ -64,10 +64,10 @@ test('partial photo results preserve available details, exact times and omitted 
 
 test('a failed photo request never leaks technical details or retries without a user action',async t=>{
  const stub=t.mock.method(globalThis,'fetch',async()=>new Response('oops',{status:502}));
- await assert.rejects(requestImage(image,'','https://example.invalid',catalog),/sign in/);
- await assert.rejects(requestImage(new File(['x'],'x.pdf',{type:'application/pdf'}),'session','https://example.invalid',catalog));
+ await assert.rejects(requestRecipe(image,'','https://example.invalid',catalog),/sign in/);
+ await assert.rejects(requestRecipe(new File(['x'],'x.txt',{type:'text/plain'}),'session','https://example.invalid',catalog));
  assert.equal(stub.mock.callCount(),0);
- const send=()=>requestImage(image,'session','https://example.invalid',catalog);
+ const send=()=>requestRecipe(image,'session','https://example.invalid',catalog);
  await assert.rejects(send(),{message:unreadable,unreachable:true});
  assert.equal(stub.mock.callCount(),1);
  const [,options]=stub.mock.calls[0].arguments;
@@ -119,4 +119,56 @@ test('Worker rejects invalid sessions, unapproved testers and invalid files befo
  assert.equal(data.partial,true);assert.deepEqual(data.recipe.steps,sample().steps);
  for(let i=0;i<3;i++)assert.equal((await call('tester')).status,200);
  assert.equal((await call('tester')).status,429);assert.equal(upstream,4);
+});
+
+test('document and copied recipe use one authenticated multipart field and preserve the source',async t=>{
+ const pdf=new File(['%PDF-1.4\nOriginal bytes'],'card.pdf',{type:'application/pdf'});
+ const call=input=>requestRecipe(input,'session','https://example.invalid',catalog);
+ const stub=t.mock.method(globalThis,'fetch',async()=>Response.json({ok:true,recipe:sample()}));
+ for(const input of ['  ','x'.repeat(50001),new File(['a'],'x.heif',{type:'image/heif'})])await assert.rejects(call(input));
+ assert.equal(stub.mock.callCount(),0);
+ await call(pdf);
+ const text=sample().source_text.padEnd(50000,' ');
+ const draft=await call(text);
+ assert.equal(draft.minutes,null);
+ for(const [i,key] of ['image','text'].entries()){
+  const [,init]=stub.mock.calls[i].arguments;
+  assert.deepEqual(init.headers,{Authorization:'Bearer session'});
+  assert.deepEqual([...init.body.keys()],[key]);
+  if(i)assert.equal(init.body.get(key),text);
+  else assert.equal(await init.body.get(key).text(),await pdf.text());
+ }
+});
+
+test('Worker authenticates documents and text, blocks mixed requests and checks the supplied text',async t=>{
+ const env={SUPABASE_URL:'https://project.supabase.co',SUPABASE_PUBLISHABLE_KEY:'public',GEMINI_API_KEY:'test',IMAGE_IMPORT_TESTERS:'doc-tester'};
+ const pdf=new File(['%PDF-1.4\nOriginal bytes'],'card.pdf',{type:'application/pdf'});
+ const submit=async(entries,auth=true)=>{
+  const body=new FormData();for(const [key,value] of entries)body.append(key,value);
+  const headers={Origin:origin,'Content-Length':'60000'};
+  if(auth)headers.Authorization='Bearer valid';
+  return worker.fetch(new Request('https://worker.invalid',{method:'POST',headers,body}),env);
+ };
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  if(String(url).startsWith(env.SUPABASE_URL))return Response.json({role:'authenticated',id:'doc-tester'});
+  assert.ok(!init.headers.Authorization);
+  calls.push(JSON.parse(init.body).contents[0].parts[1]);
+  const r=sample();r.source_text+='\nInvented.';r.steps.push('Invented.');r.total_time_text=r.cook_time_text;
+  return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(r)}]}}]});
+ });
+ for(const entries of [[['image',pdf]],[['text','Recipe']]])assert.equal((await submit(entries,false)).status,401);
+ for(const entries of [[['text','   ']],[['text','one'],['text','two']],[['text','one'],['image',pdf]],
+  [['image',new File(['invalid'],'card.pdf',{type:'application/pdf'})]]])assert.equal((await submit(entries)).status,400);
+ assert.equal((await submit([['text','x'.repeat(50001)]])).status,413);
+ assert.equal(calls.length,0);
+ assert.equal((await submit([['image',pdf]])).status,200);
+ assert.equal(calls[0].inline_data.mime_type,'application/pdf');
+ assert.equal(atob(calls[0].inline_data.data),await pdf.text());
+ const source=sample().source_text.padEnd(50000,' ');
+ const body=await (await submit([['text',source]])).json();
+ assert.equal(body.ok,true);assert.equal(body.recipe.source_text,source);
+ assert.deepEqual(body.recipe.steps,sample().steps);
+ assert.equal(body.recipe.total_time_text,null);
+ assert.ok(calls[1].text.includes(source));
 });

@@ -48,13 +48,15 @@ function cookbookCard(book,user,owner,n){
  </a>`;
 }
 function recipeCard(r,book,author){
- const meta=[author,r.minutes?`${r.minutes} min`:'',r.servings?`${r.servings} ${r.yield_unit}`:''].filter(Boolean);
+ const same=r.source_author&&key(r.source_author)===key(author||'');
+ const meta=[same||!author?'':'Added by '+author,r.minutes?`${r.minutes} min`:'',r.servings?`${r.servings} ${r.yield_unit}`:''].filter(Boolean);
  return `<article class="recipe-card"><a href="#recipe/${e(recipeSlug(r))}">
   ${cover(r.photo_path)}
   <div class="book-copy"><h3>${e(r.title)}</h3>${book?`<p class="result-book">${e(book.name)}</p>`:''}
+  ${r.source_author?`<p class="recipe-credit">Recipe by ${e(r.source_author)}</p>`:''}
   <p>${e(meta.join(' · '))}</p>
   <div class="category-tags">${(r.categories||[]).map(t=>`<span>${e(t)}</span>`).join('')}</div></div>
- </a>${sourceCredit(r)}</article>`;
+ </a>${sourceCredit(r,true)}</article>`;
 }
 function pager({page,pages,start,total,rows}){
  if(pages<2)return '';
@@ -92,14 +94,17 @@ export async function coverFile(file){
  try{image=await createImageBitmap(file);}catch{throw Error('Choose another photo. This one could not be opened.');}
  try{
   const w=Math.min(image.width,image.height*4/3),h=w*3/4;
-  const canvas=document.createElement('canvas');
-  canvas.width=Math.max(4,Math.floor(Math.min(1600,w)/4)*4);canvas.height=canvas.width*.75;
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(image,(image.width-w)/2,(image.height-h)/2,w,h,0,0,canvas.width,canvas.height);
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
-  if(!blob)throw Error('Choose another cover photo and try again.');
-  return blob;
+  const resize=async max=>{
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.floor(Math.min(max,w)));canvas.height=Math.max(1,Math.floor(canvas.width*.75));
+   const ctx=canvas.getContext('2d');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(image,(image.width-w)/2,(image.height-h)/2,w,h,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.83));
+   if(!blob)throw Error('Choose another cover photo and try again.');
+   return blob;
+  };
+  return {full:await resize(1600),thumb:await resize(480)};
  }finally{image.close();}
 }
 function libraryForms(connected){
@@ -169,12 +174,12 @@ export function renderLibrary({shell,catalog,books,book,recipes,people,profile,e
  const photos=new Map();
  function loadPhotos(container){
   for(const target of container.querySelectorAll('[data-photo]')){
-   const path=target.dataset.photo;
+   const path=target.closest('.book-heading')?target.dataset.photo:target.dataset.photo.replace('/full.','/thumb.');
    if(!photos.has(path))photos.set(path,photo(path));
    photos.get(path).then(url=>{
     if(!url||!target.isConnected)return;
     const img=document.createElement('img');
-    img.alt='';img.loading='lazy';
+    img.alt='';img.loading='lazy';img.width=480;img.height=360;
     img.onload=()=>target.classList.add('has-image');
     img.src=url;
     target.append(img);

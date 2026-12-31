@@ -22,6 +22,7 @@ test('Heirloom Kitchen supports keyboard navigation, reduced motion and plain la
  await scan(page);
  await page.locator('.dock-nav a[href="#edit"]').focus();
  await page.keyboard.press('Enter');
+ await page.getByRole('radio',{name:/Import a recipe/}).check();
  const paste=page.locator('#paste-recipe summary');
  await paste.focus();await page.keyboard.press('Enter');
  await expect(page.getByLabel('Paste recipe text',{exact:true})).toBeVisible();
@@ -29,6 +30,7 @@ test('Heirloom Kitchen supports keyboard navigation, reduced motion and plain la
  expect(copy).not.toMatch(/\bjson\b/i);
  await expect(page.locator('#import-status')).toHaveAttribute('role','status');
  await scan(page);
+ await page.getByRole('radio',{name:/Enter a recipe/}).check();
  const title=page.locator('#recipe-form [name=title]');
  await title.evaluate(el=>el.reportValidity());
  await expect(title).toHaveAttribute('aria-invalid','true');

@@ -1,9 +1,28 @@
 import {recipeFromText} from './import-parser.js';
 import {pdfTextLayout,ocrTextLayout} from './recipe-layout.js';
 export const unreadable='We couldn’t read enough of this recipe. Try a clearer photo, crop the page or enter the recipe manually.';
-export async function preparePhoto(file){
+export function originalFile(file){
  const ext=validateImportFile(file);
- if(ext==='pdf')return file;
+ if(file.type)return file;
+ const type=ext==='pdf'?'application/pdf':/^jpe?g$/.test(ext)?'image/jpeg':'image/'+ext;
+ return new File([file],file.name,{type});
+}
+// Validate originals without any display resizing or recompression.
+export async function validateOriginal(input){
+ const file=originalFile(input);
+ if(file.type==='application/pdf'){
+  if(!(await file.slice(0,5).text()).startsWith('%PDF-'))throw Error(unreadable);
+ }else if(file.type==='image/heic'){
+  if(!/^ftyp(heic|heix|mif1|hevc|hevx)/.test(await file.slice(4,12).text()))throw Error(unreadable);
+ }else{
+  try{(await createImageBitmap(file)).close();}catch{throw Error(unreadable);}
+ }
+ return file;
+}
+export async function preparePhoto(file){
+ file=originalFile(file);
+ const ext=validateImportFile(file);
+ if(ext==='pdf')return validateOriginal(file);
  let image;
  try{image=await createImageBitmap(file);}
  catch{throw Error(/^hei/.test(ext)?'Save this photo as a JPG, then try again.':unreadable);}
@@ -25,7 +44,7 @@ function photoCanvas(image,contrast=false){
  ctx.drawImage(image,0,0,canvas.width,canvas.height);
  return canvas;
 }
-export function validateImportFile(file){const ext=file.name.split('.').pop().toLowerCase();if(!file.size)throw Error(unreadable);const types={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic',heif:'image/heif'};if(!types[ext]||(file.type&&file.type!==types[ext]))throw Error('Choose a PDF, PNG, JPG or WebP recipe file.');if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');return ext;}
+export function validateImportFile(file){const ext=file.name.split('.').pop().toLowerCase();if(!file.size)throw Error(unreadable);const types={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',heic:'image/heic'};if(!Object.hasOwn(types,ext)||(file.type&&file.type!==types[ext]))throw Error('Choose a PDF, PNG, JPG, WebP or HEIC recipe file.');if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');return ext;}
 export async function extractFile(file,onProgress=()=>{}){
  const ext=validateImportFile(file);let worker,text='',usedOCR=false;
  const ocr=async(image,width,height)=>{

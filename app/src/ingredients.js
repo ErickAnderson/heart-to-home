@@ -39,13 +39,13 @@ export function formatIngredient(input,ratio=1,system='metric'){
  if(system==='home'&&metric){let volume=unit==='ml'?nums:unit==='L'?nums.map(x=>x*1000):null;if(!volume&&density)volume=nums.map(x=>x*(unit==='kg'?1000:1)*250/density[1]);if(volume){const min=Math.min(...volume),factor=min>=60?250:min>=15?15:5;unit=factor===250?'cup':factor===15?'tbsp':'tsp';nums=volume.map(v=>v/factor);approx=true;home=true;}}
  if(system==='metric'&&home){const factor=unit==='cup'?250:unit==='tbsp'?15:5;nums=nums.map(x=>x*factor);unit='ml';if(density&&density[2]==='g'){nums=nums.map(v=>v*density[1]/250);unit='g';approx=true;}home=false;}
  if(system==='metric'&&unit==='kg'){nums=nums.map(v=>v*1000);unit='g';}if(system==='metric'&&unit==='L'){nums=nums.map(v=>v*1000);unit='ml';}
- const number=nums.map(v=>home?kitchenFraction(v):unit==='whole'?String(Number(v.toFixed(2))):fmtMetric(v)).join('–');
+ const number=nums.map(v=>home?kitchenFraction(v):!unit||unit==='whole'?String(Number(v.toFixed(2))):fmtMetric(v)).join('–');
  const label=unit==='cup'&&nums.length===1&&nums[0]>1?'cups':unit;
  return ingredientLine(r,(approx?'≈ ':'')+number,label);
 }
 export function originalSystem(items){const rows=normalizeIngredients(items);const home=rows.filter(r=>['cup','tsp','tbsp'].includes(r.unit)).length,metric=rows.filter(r=>['g','kg','ml','L'].includes(r.unit)).length;return home>metric?'home':'metric';}
 export function ingredientText(row){return ingredientLine(parseIngredient(row));}
 export function scaleIngredient(row,ratio){const r=parseIngredient(row);r.amount=amountValues(r.amount).map(n=>Number.isFinite(n)&&n!==null?String(Number((n*ratio).toFixed(6))):'').join('–');return r;}
-export function validateIngredients(rows){if(!rows.length)throw Error('Add at least one ingredient.');for(const r of rows){if(!r.ingredient.trim())throw Error('Every ingredient needs a name.');if(r.amount&&!amountValues(r.amount).every(v=>Number.isFinite(v)&&v>0))throw Error('Use a positive amount, decimal or fraction such as 1/2.');if(!units.includes(r.unit))throw Error('Choose a listed ingredient unit.');}return rows;}
+export function validateIngredients(rows){if(!rows.length)throw Error('Add at least one ingredient.');for(const r of rows){if(!r.ingredient.trim())throw Error('Every ingredient needs a name.');if(r.amount&&!amountValues(r.amount).every(v=>Number.isFinite(v)&&v>0))throw Error('Use a positive amount, decimal or fraction such as 1/2.');if(r.unit!==''&&!units.includes(r.unit))throw Error('Choose a listed ingredient unit.');}return rows;}
 export function slugify(title){return String(title).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100)||'recipe';}
 export const recipeSlug=r=>r.slug||slugify(r.title)+'-'+r.id.slice(0,8);

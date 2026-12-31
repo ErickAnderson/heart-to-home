@@ -42,12 +42,12 @@ The generated set includes 16 printed recipes and two non-recipes. The test comp
 
 The browser reads English print locally. It preserves line order for simple cards and uses word positions for columns and mixed fractions. A second reading checks ambiguous oven symbols. Poor contrast can trigger another local pass. The original can be checked even if the engine misreads a value. Handwriting and unusual layouts can still require manual correction. HEIC requires a browser that can open it, otherwise save as JPG first.
 
-## Photo review with a simulated service
+## Photo, PDF and copied-text review with a simulated service
 
 Keep the original under `_internal_notes/feedback-30/example recipe - sugar cookies.jpeg` at the repository root. From `app/` with the local stack running, run the following command separately from the normal import suite.
 
 ```sh
-VITE_IMAGE_IMPORT_ORIGIN=http://127.0.0.1:5175 npm run test:e2e:imports -- --grep 'headingless family' --trace off --output ../_internal_notes/vision-review/simulated
+VITE_IMAGE_IMPORT_ORIGIN=http://127.0.0.1:5175 npm run test:e2e:imports -- --grep 'headingless family|document consent' --trace off --output ../_internal_notes/vision-review/simulated
 ```
 
-Only this test installs the request interceptor. It checks consent and recovery, validates the token with local Auth and supplies a fixed transcript. It checks the private draft, original, warnings, mobile layout, editing and explicit publication. Never export the override to other tests. The simulated screenshot demonstrates mapping only. Neither this nor the local browser reader measures hosted extraction accuracy. See [Worker setup](../../worker/README.md) before any live test.
+These targeted tests install request interceptors, check consent and recovery, validate the token with local Auth and supply fixed transcripts. Run `npm run test:e2e:imports -- --grep 'editor saves'` separately to verify destination changes, attachment sharing and thumbnails. It checks the private draft, original, warnings, mobile layout, editing and explicit publication. Never export the override to other tests. The simulated screenshot demonstrates mapping only. Neither this nor the local browser reader measures hosted extraction accuracy. See [Worker setup](../../worker/README.md) before any live test.

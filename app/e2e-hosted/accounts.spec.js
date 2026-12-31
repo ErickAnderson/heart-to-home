@@ -26,7 +26,7 @@ test('hosted password accounts, family privacy, invitations, imports and persist
   await page.getByRole('link',{name:'Your profile'}).click();await page.getByLabel('City or town').fill('Indaiatuba');await page.getByLabel('Country',{exact:true}).selectOption('BR');await page.getByRole('button',{name:'Save profile',exact:true}).click();await expect(page.locator('#notice')).toHaveText('Profile saved.');await page.reload();await expect(page.getByLabel('City or town')).toHaveValue('Indaiatuba');
   await page.getByRole('link',{name:'Our people',exact:true}).click();await page.getByRole('button',{name:'Create invitation link',exact:true}).click();const inviteURL=await page.getByLabel('Share this invitation').inputValue();
   await second.goto(inviteURL);await second.getByLabel('Email',{exact:true}).fill(users[1].email);await second.getByLabel('Password',{exact:true}).fill(password);await second.locator('#auth-form').getByRole('button',{name:'Sign in',exact:true}).click();await expect(second.locator('.book-heading h1')).toHaveText(tag);
-  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByRole('checkbox',{name:'Dinner',exact:true}).check();await page.getByLabel('Tags (optional)').fill('freaky, healthy, naughty, HEALTHY');await page.getByLabel('Recipe name',{exact:true}).fill('Hosted setup recipe');await page.locator('[data-part=ingredient]').fill('flour');await page.locator('[data-part=amount]').fill('120');await page.locator('[data-part=unit]').selectOption('g');await page.getByLabel('Instructions · one step per line').fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Save recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Hosted setup recipe');const recipeURL=page.url();
+  await page.getByRole('link',{name:'Add recipe',exact:true}).click();await page.getByRole('checkbox',{name:'Dinner',exact:true}).check();await page.getByLabel('Tags (optional)').fill('freaky, healthy, naughty, HEALTHY');await page.getByLabel('Recipe name',{exact:true}).fill('Hosted setup recipe');await page.locator('[data-part=ingredient]').fill('flour');await page.locator('[data-part=amount]').fill('120');await page.locator('[data-part=unit]').selectOption('g');await page.getByLabel('Instructions',{exact:true}).fill('Mix.\nBake at 180°C.');await page.getByRole('button',{name:'Publish recipe',exact:true}).click();await expect(page.locator('h1')).toHaveText('Hosted setup recipe');const recipeURL=page.url();
   const recipe=await ok(keeper.from('recipes').select().eq('cookbook_id',book.id).eq('title','Hosted setup recipe').single());
   expect(recipe.categories).toEqual(['Dinner']);
   expect(recipe.tags).toEqual(['freaky','healthy','naughty']);
@@ -52,8 +52,8 @@ test('hosted password accounts, family privacy, invitations, imports and persist
    test.setTimeout(240000);
    for(const [source,title] of sites){
     await page.getByRole('link',{name:'Add recipe',exact:true}).click();
-    await page.locator('#import-url').fill(source);
-    await page.getByRole('button',{name:'Import from link'}).click();
+    await page.getByRole('radio',{name:/Import a recipe/}).check();await page.locator('#website-recipe summary').click();await page.locator('#import-url').fill(source);
+    await page.getByRole('button',{name:'Import recipe'}).click();
     await expect(page.locator('h1'),source).toHaveText('Review your recipe',{timeout:30000});
     const imported=await ok(keeper.from('recipes').select().eq('cookbook_id',book.id).eq('source_url',source).single());
     expect(imported.title).toMatch(title);
@@ -65,7 +65,7 @@ test('hosted password accounts, family privacy, invitations, imports and persist
     expect(await ok(member.from('recipes').select().eq('id',imported.id))).toHaveLength(0);
     console.log(imported.source_name,imported.ingredients.length,imported.steps.length);
     await expect(page.getByLabel('Source link (optional)')).toHaveValue(source);
-    await expect(page.getByLabel('Recipe author (optional)')).toHaveValue(imported.source_author);
+    await expect(page.getByLabel('Original recipe author (optional)')).toHaveValue(imported.source_author);
    }
   }else{
    const imported=await ok(keeper.functions.invoke('import-recipe',{body:{url:sites[0][0]}}));

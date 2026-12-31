@@ -5,22 +5,22 @@ import {splitLegacyLabels} from './categories.js';
 
 export const importFailure='We couldn’t automatically import this recipe from the website. You can still add it by pasting the recipe text or entering the details below.';
 
-export function sourceCredit(recipe){
+export function sourceCredit(recipe,separateAuthor=false){
  let url;
- try{url=new URL(recipe.source_url);}catch{return '';}
+ try{url=new URL(recipe.source_url);}catch{return recipe.source_name?`<p class="source-credit">Source: ${e(recipe.source_name)}</p>`:'';}
  if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return '';
  const website=recipe.source_name||url.hostname.replace(/^www\./,'');
- return `<p class="source-credit"><a href="${e(url.href)}" rel="noopener noreferrer" target="_blank">Source: ${e(website)}${recipe.source_author?', recipe by '+e(recipe.source_author):''}</a></p>`;
+ return `<p class="source-credit"><a href="${e(url.href)}" rel="noopener noreferrer" target="_blank">Source: ${e(website)}${!separateAuthor&&recipe.source_author?', recipe by '+e(recipe.source_author):''}</a></p>`;
 }
 
 export function offerFallback(form,url,status){
  status.dataset.tone='error';
  status.textContent=importFailure;
- const paste=document.querySelector('#paste-recipe');
- paste.open=true;
- form.elements.source_url.value=url;
+
+ document.querySelector('#photo-recovery').hidden=false;
+ document.querySelector('[data-action=local-photo]').hidden=true;
+ if(!form.elements.source_url.value||form.elements.source_url.value===form.dataset.failedUrl)form.elements.source_url.value=url;
  form.dataset.failedUrl=url;
- if(form.elements.servings.value===form.elements.servings.defaultValue)form.elements.servings.value='';
  status.scrollIntoView({block:'center'});
 }
 
@@ -34,9 +34,9 @@ function showPhotoChecks(form,review){
  for(const [index,check] of review.checks.entries()){
   if(typeof check?.field!=='string'||typeof check.message!=='string')continue;
   const match=check.field.match(/^ingredients\[(\d+)\]\.(amount|unit|name|notes|section)$/);
-  const row=match&&rows[Number(match[1])];
-  const part=match?.[2]==='name'?'ingredient':match?.[2];
-  const control=row?.querySelector('[data-part="'+part+'"]')||
+  const row=check.field==='ingredients'?rows[0]:match&&rows[Number(match[1])];
+  const part=check.field==='ingredients'||match?.[2]==='name'?'ingredient':match?.[2];
+  const control=check.field==='categories'?form.querySelector('.category-picker'):row?.querySelector('[data-part="'+part+'"]')||
    (fields.has(check.field)?form.elements[check.field]:null);
   const help=document.createElement('p');
   help.id='photo-check-'+index;
@@ -60,7 +60,7 @@ export function highlightMissing(form,recipe){
  const checks=file&&!review?reviewChecks(recipe):[];
  if(file){
   const guidance=document.createElement('div');guidance.className='review-guidance';
-  guidance.innerHTML=review?'<p>Compare the draft with the original photo. Check any highlighted details before publishing.</p>':`<p>${image?'Check each highlighted amount and unit against your original. ':''}Confirm the suggested categories and tags before publishing.</p>`;
+  guidance.innerHTML=review?'<p>Compare the draft with the original recipe. Check any highlighted details before publishing.</p>':`<p>${image?'Check each highlighted amount and unit against your original. ':''}Confirm the suggested categories and tags before publishing.</p>`;
   for(const [name,text] of checks){
    const el=name==='units'?form.querySelector('[data-part=unit]'):form.elements[name],p=document.createElement('p');
    p.textContent=text;p.id='review-'+name+'-'+guidance.children.length;
@@ -80,17 +80,12 @@ export function highlightMissing(form,recipe){
   function mark(el,name,missing=!el.value.trim()){
    const flagged=review&&el.getAttribute('aria-describedby')?.includes('photo-check-');
    el.classList.toggle('needs-review',!!(flagged||missing));
-   el.classList.toggle('optional-blank',missing&&!flagged&&['total time','prep time','cook time','tags','amounts'].includes(name));
    if(missing)fields.add(name);
   }
-  for(const [field,name] of Object.entries({title:'recipe name',servings:'yield',minutes:'total time',
-    prep_minutes:'prep time',cook_minutes:'cook time',steps:'instructions',tags:'tags'})){
-   if(!file||['title','servings','steps'].includes(field))mark(form.elements[field],name);
-  }
+  mark(form.elements.title,'recipe name');
+  mark(form.elements.steps,'instructions');
   mark(form.querySelector('.category-picker'),'categories',!form.querySelector('[name=categories]:checked'));
-  for(const input of form.querySelectorAll('[data-part=ingredient],[data-part=amount]')){
-   mark(input,input.dataset.part==='ingredient'?'ingredients':'amounts');
-  }
+  for(const input of form.querySelectorAll('[data-part=ingredient]'))mark(input,'ingredients');
   for(const [name] of checks){
    if(name==='units')form.querySelectorAll('[data-part=unit]').forEach(el=>el.classList.add('needs-review'));
    else if(name!=='source_author')form.elements[name].classList.add('needs-review');
@@ -99,7 +94,7 @@ export function highlightMissing(form,recipe){
    if(el.value)el.classList.add('needs-review');
   }
   summary.hidden=!fields.size&&!review?.partial;
-  summary.textContent=file?partialImage:fields.size?'Check the highlighted fields for missing '+[...fields].join(', ')+'. Times, tags and amounts are optional.':'';
+  summary.textContent=partialImage;
  }
  update();
  form.addEventListener('input',update);

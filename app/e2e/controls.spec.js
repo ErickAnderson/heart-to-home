@@ -1,9 +1,10 @@
 import {test,expect} from '@playwright/test';
 test('quantity controls, native pickers and direct recipe actions work without extra menus',async({page},testInfo)=>{
  await page.goto('/');await page.getByRole('link',{name:'Add recipe',exact:true}).click();
+ await page.getByText('Extra details',{exact:false}).first().click();
  const yieldInput=page.getByLabel('Yield',{exact:true});
  await expect(yieldInput).toHaveAttribute('type','number');
- await page.getByRole('button',{name:'Increase yield',exact:true}).click();await expect(yieldInput).toHaveValue('4.25');
+ await page.getByRole('button',{name:'Increase yield',exact:true}).click();await expect(yieldInput).toHaveValue('0.25');
  await yieldInput.fill('0.25');await page.getByRole('button',{name:'Decrease yield',exact:true}).click();await expect(yieldInput).toHaveValue('0.25');
  await yieldInput.fill('1000');await page.getByRole('button',{name:'Increase yield',exact:true}).click();await expect(yieldInput).toHaveValue('1000');
  const total=page.getByLabel('Total time in minutes',{exact:true});await page.getByRole('button',{name:'Increase total time in minutes'}).click();await expect(total).toHaveValue('1');await total.press('ArrowUp');await expect(total).toHaveValue('2');
@@ -12,7 +13,7 @@ test('quantity controls, native pickers and direct recipe actions work without e
  await expect(page.locator('#recipe-form')).toBeVisible();await expect(page.locator('#notice')).toBeHidden();
  await page.locator('#ingredient-editor').screenshot({path:testInfo.outputPath('ingredient-controls.png')});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.getByRole('link',{name:'Cookbooks',exact:true}).click();await page.locator('.cookbook-card').first().click();await page.locator('.recipe-card a').first().click();
+ await page.getByRole('link',{name:'Cookbooks',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Discard changes'}).click();await page.locator('.cookbook-card').first().click();await page.locator('.recipe-card a').first().click();
  await expect(page.locator('.recipe-tools')).toHaveCount(0);
  const print=page.getByRole('button',{name:'Print recipe',exact:true}),copy=page.getByRole('button',{name:'Copy recipe',exact:true});
  await page.evaluate(()=>{window.print=()=>window.__printed=true;});await print.click();expect(await page.evaluate(()=>window.__printed)).toBe(true);
@@ -36,7 +37,7 @@ test('account and people actions have clear touch buttons and safe removal',asyn
  page.once('dialog',dialog=>dialog.accept());await remove.click();await expect(page.locator('.person')).toHaveCount(3);
  await expect(page.locator('#new-book')).toHaveCount(0);await expect(page.getByRole('button',{name:'Delete this cookbook',exact:true}).locator('svg')).toHaveCount(1);
  await page.getByRole('link',{name:'Add recipe',exact:true}).click();
- await page.getByText('Paste a recipe',{exact:true}).click();
+ await page.getByText('Import a recipe',{exact:true}).first().click();await page.locator('#paste-recipe summary').click();
  await expect(page.getByLabel('Paste recipe text')).toBeVisible();
  await expect(page.locator('main')).not.toContainText(/json/i);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

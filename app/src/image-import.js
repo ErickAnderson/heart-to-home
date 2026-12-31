@@ -1,5 +1,5 @@
 import {originalSystem,quantity,units} from './ingredients.js';
-import {unreadable} from './file-import.js';
+import {unreadable,originalFile} from './file-import.js';
 
 export const partialImage='We found some of your recipe. Please check the highlighted details before publishing.';
 const signIn='Please sign in to import a recipe.';
@@ -70,7 +70,7 @@ function minutes(text){
  return Number.isInteger(result)&&result<=10080?result:null;
 }
 
-const fields={author:'source_author',yield_amount:'servings',yield_type:'yield_unit',yield_text:'servings',
+const fields={yield:'servings',prep_time:'prep_minutes',cook_time:'cook_minutes',total_time:'minutes',suggested_categories:'categories',author:'source_author',yield_amount:'servings',yield_type:'yield_unit',yield_text:'servings',
  prep_time_text:'prep_minutes',cook_time_text:'cook_minutes',total_time_text:'minutes',
  oven_temperature:'steps',oven_temperature_unit:'steps',instructions:'steps',method:'steps',name:'title'};
 
@@ -110,7 +110,7 @@ export function mapImageRecipe(result,catalog){
  const yield_unit=r.yield_type==='items'?(/\bcookies?\b/i.test(title+' '+yieldText)?'cookies':'pieces'):
   r.yield_type==='servings'?'servings':'';
  if(!servings&&yieldText)check('servings','Check the yield.',yieldText);
- if(!yield_unit)check('yield_unit','Choose the yield type from the original.');
+ if(servings&&!yield_unit)check('yield_unit','Choose the yield type from the original.');
  const times={};
  for(const key of ['prep_time_text','cook_time_text','total_time_text']){
   const text=clean(r[key]),field=fields[key];
@@ -126,13 +126,13 @@ export function mapImageRecipe(result,catalog){
   }else if(!present(steps.join(' '),literal))check('steps','Keep the oven temperature in the instructions.',literal);
  }else if(/\d+\s*°(?!\s*[CF]\b)/i.test(steps.join(' ')))check('steps','Please confirm °C or °F.');
  const author=clean(r.author);
- const source_author=flagged.includes('author')||!author||!source||!present(source,author)?'':author;
+ const source_author=flagged.includes('author')||!author||(source&&!present(source,author))?'':author;
  if(author&&!source_author||flagged.includes('author'))check('source_author','The author may be cut off. Leave blank unless you can read the full name.');
  for(const key of flagged){
   const field=Object.hasOwn(fields,key)?fields[key]:key;
   if(!checks.some(c=>c.field===field))check(field,'Compare with the original.');
  }
- const partial=!!result.partial||!!result.missing?.length||!title||!ingredients.length||!steps.length||!servings||!yield_unit||
+ const partial=!!result.partial||!!result.missing?.length||!title||!ingredients.length||!steps.length||(servings&&!yield_unit)||
   checks.some(c=>c.field==='ingredients'||(c.field==='steps'&&!c.original&&!c.message.includes('°')))||
   ingredients.some(row=>!row.unit);
  const transcript=source||[title,...r.ingredients.map(row=>clean(row?.source_line)||[row?.amount_text,row?.name,row?.notes].map(clean).filter(Boolean).join(' ')),
@@ -155,16 +155,24 @@ export function imageReview(text){
  }catch{return null;}
 }
 
-export async function requestImage(file,token,url,catalog){
+export function validateText(text){
+ if(!text.trim())throw Object.assign(Error('Paste a recipe to get started.'),{photoMessage:true});
+ if(text.length>50000)throw Object.assign(Error('Paste up to 50,000 characters at a time.'),{photoMessage:true});
+}
+export async function requestRecipe(input,token,url,catalog,signal){
  if(!token)throw Object.assign(Error(signIn),{photoMessage:true});
- if(!file?.size||!['image/png','image/jpeg','image/webp','image/heic'].includes(file.type))throw Error(unreadable);
- if(file.size>10*1024*1024)throw Error('Choose a recipe file smaller than 10 MB.');
  const body=new FormData();
- body.append('image',file,'recipe.'+file.type.split('/')[1]);
+ if(typeof input==='string'){
+  validateText(input);
+  body.append('text',input);
+ }else{
+  const file=originalFile(input);
+  body.append('image',file,'recipe.'+file.type.split('/')[1]);
+ }
  let response,result;
  try{
   response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token},body,
-   signal:AbortSignal.timeout(60000),redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'});
+   signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000),redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'});
   result=await response.json();
  }catch{throw Object.assign(Error(unreadable),{photoMessage:true,unreachable:true});}
  if(!response.ok||result?.ok!==true){
@@ -172,5 +180,6 @@ export async function requestImage(file,token,url,catalog){
   const safe=typeof message==='string'&&message.length<=300&&!/json|ocr|gemini|api\b|http|status|server|error:|[<>]|\b\d{3}\b/i.test(message);
   throw Object.assign(Error(safe?message:unreadable),{photoMessage:true,unreachable:response.status===429||response.status>=500});
  }
+ if(typeof input==='string'&&result.recipe?.is_recipe)result.recipe.source_text=input;
  return mapImageRecipe(result,catalog);
 }

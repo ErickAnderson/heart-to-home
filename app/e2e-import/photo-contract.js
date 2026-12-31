@@ -43,7 +43,7 @@ export async function photoContract(page,author,authorId){
 }
 
 export async function checkConsentAndRecovery(page,contract){
- const start=page.getByRole('button',{name:'Import from file'});
+ const start=page.getByRole('button',{name:'Import recipe'});
  await start.click();
  await expect(page.locator('#import-status')).toContainText('permission');
  expect(contract.requests()).toBe(0);
@@ -53,8 +53,9 @@ export async function checkConsentAndRecovery(page,contract){
  for(const name of ['Try another photo','Enter manually','Read on this device']){
   await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
  }
- await expect(page.getByLabel('Paste recipe text')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Paste recipe text'})).toBeVisible();
  await page.getByRole('button',{name:'Enter manually'}).click();
  await expect(page.locator('[name=title]')).toBeFocused();
+ await page.getByRole('radio',{name:/Import a recipe/}).check();
  expect(contract.requests()).toBe(1);
 }

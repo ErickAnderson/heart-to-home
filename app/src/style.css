@@ -4,6 +4,7 @@
 @import './categories.css';
 @import './pages.css';
 @import './feedback.css';
+@import './recipe-entry.css';
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}

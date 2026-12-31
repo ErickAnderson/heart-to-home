@@ -39,9 +39,12 @@ test('real Auth + database enforce author ownership, private drafts, sharing and
   assert.equal(partial.servings,null);
   assert.equal((await result(keeper.from('recipes').select().eq('id',partial.id))).length,0);
   for(const changes of [{categories:['unknown']},{status:'published',title:'Test',servings:1},
-   {status:'published',title:'Test',categories:['Lunch']}]){
+   {status:'published',title:'Test',categories:['Lunch'],steps:['  ']}]){
    assert.ok((await author.from('recipes').update(changes).eq('id',partial.id)).error);
   }
+  const optional=await result(author.from('recipes').insert({...base,servings:null,status:'published',title:'Optional yield',categories:['Lunch'],ingredients:[{ingredient:'Salt',amount:'',unit:''}]}).select().single());
+  assert.equal(optional.servings,null);
+  await result(author.from('recipes').delete().eq('id',optional.id));
   const draft=await result(author.from('recipes').insert({...base,title:'Private import',status:'draft'}).select().single());
   for(const c of [keeper,other,client()]){const data=await result(c.from('recipes').select().eq('id',draft.id));assert.equal(data.length,0,'Private drafts are visible only to uploader');}
   const notDeleted=await result(keeper.from('recipes').delete().eq('id',draft.id).select());assert.equal(notDeleted.length,0,'Admin cannot access private drafts');
