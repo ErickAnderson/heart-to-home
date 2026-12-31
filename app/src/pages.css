@@ -150,7 +150,10 @@ dialog.feature-dialog{border-radius:var(--hth-radius-panel);margin:auto;height:f
 }
 @media print{
  html,body,.app,.recipe-detail{background:var(--hth-field);max-width:none;padding:0}
- .app>header,.local-banner,.dock-nav,.recipe-actions,.serving-controls,.comments,article .btn,dialog,#notice,#problem,.recipe-toolbar,.recipe-story>summary,.measurement-help,.pantry-hint,.measurement-toggle,.attachment-panel,.library-actions,.offline-copy,.feature-dialog,.ingredients .checkbox{display:none!important}
+ .app>header .profile-link,.brand img:not(.brand-print),.local-banner,.dock-nav,.recipe-actions,.serving-controls,.comments,article .btn,dialog,#notice,#problem,.recipe-toolbar,.recipe-story>summary,.measurement-help,.pantry-hint,.measurement-toggle,.attachment-panel,.library-actions,.offline-copy,.feature-dialog,.ingredients .checkbox{display:none!important}
+ .app>header .brand{flex-basis:240px}
+ .brand .brand-print{display:block}
+ .book-cover::before{background-image:url("/assets/logo-mark-monochrome.svg")}
  .detail-photo{max-height:200px;width:100%;object-fit:contain}
  .method li,.ingredients li{break-inside:avoid}
  h2{break-after:avoid}

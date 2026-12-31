@@ -2,7 +2,6 @@ import {imageReview,requestImage} from './image-import.js';
 import {sourceCredit,offerFallback,highlightMissing,readCookbook,parsePastedRecipe} from './recipe-import-ui.js';
 import {renderLibrary,invitationToken,bookFields,coverFile} from './cookbooks.js';
 import {suggestCategories,suggestTags,categoryPicker,categoryChoices,selectedCategories,chooseCategories,normalizeTags,recipeLabels} from './categories.js';
-import './style.css';
 import {icon,iconAction,stepButtons,enhanceSelects} from './icons.js';
 import * as api from './data.js';
 import {ingredientRow,readIngredientRows,fillIngredients,addSection} from './editor.js';
@@ -17,6 +16,15 @@ let offlineGeneration=0,offlineMode=false,offlineRows=[],offlineSnapshot=null,of
 const $=s=>document.querySelector(s),root=$('#app');
 let appAdmin=false,credits=[],categoryChannel,catalog=[],me,profile,books=[],book,roster=[],recipes=[],fav=[],prefs={},current,amount,recipeMeasurements,editingDraft=null,step=0,wakeLock,noticeTimer,poll;
 const base=import.meta.env.BASE_URL;
+const splash=root.querySelector('.splash');
+function brandLink(destination){
+ return `<a class="brand" href="${e(destination)}" aria-label="Heart to Home">
+  <img class="brand-primary" src="${base}assets/logo-primary.svg" alt="">
+  <img class="brand-compact" src="${base}assets/logo-compact.svg" alt="">
+  <img class="brand-mark" src="${base}assets/logo-mark.svg" alt="">
+  <img class="brand-print" src="${base}assets/logo-monochrome.svg" alt="">
+ </a>`;
+}
 // Keep touch feedback immediate, including browsers with delayed :active styling.
 let pressedControl;
 function clearPressed(){pressedControl?.classList.remove('is-pressed');pressedControl=null;}
@@ -84,7 +92,7 @@ function problem(message){
 function go(route){if(location.hash===route)routePage();else location.hash=route;}
 
 const navIcon=name=>icon(name==='edit'?'plus':name);
-function shell(content,active='book'){root.innerHTML=`<div class="app"><header><a class="brand" href="#book"><img src="${base}assets/heart-to-home-mark.svg" alt="" width="48" height="48"><span>heart to home<small>A friendship cookbook</small></span></a><a class="profile-link" href="#profile" aria-label="Your profile">${e(profile?.name?.[0]||'♡')}</a></header>${!api.connected?'<details class="local-banner"><summary>Local review · Saved on this device</summary><p>Shared accounts are not connected yet. Recipes and changes stay in this browser.</p></details>':''}<div id="connection" ${navigator.onLine?'hidden':''}>You’re offline. Open your saved recipes for cooking and reading.</div><main>${content}</main><nav class="dock-nav" aria-label="Main navigation">${(offlineMode?[['offline','Saved offline']]:[['book','Cookbooks'],['edit','Add recipe'],['groceries','Groceries'],['people','Our people']].filter(([route])=>route!=='edit'||canEdit())).map(([r,l])=>`<a href="#${r}" ${active===r?'aria-current="page"':''}>${navIcon(r)}<span>${l}</span></a>`).join('')}</nav></div>`;enhanceSelects(root);}
+function shell(content,active='book'){root.innerHTML=`<div class="app"><header>${brandLink('#book')}<a class="profile-link" href="#profile" aria-label="Your profile">${e(profile?.name?.[0]||'♡')}</a></header>${!api.connected?'<details class="local-banner"><summary>Local review · Saved on this device</summary><p>Shared accounts are not connected yet. Recipes and changes stay in this browser.</p></details>':''}<div id="connection" ${navigator.onLine?'hidden':''}>You’re offline. Open your saved recipes for cooking and reading.</div><main>${content}</main><nav class="dock-nav" aria-label="Main navigation">${(offlineMode?[['offline','Saved offline']]:[['book','Cookbooks'],['edit','Add recipe'],['groceries','Groceries'],['people','Our people']].filter(([route])=>route!=='edit'||canEdit())).map(([r,l])=>`<a href="#${r}" ${active===r?'aria-current="page"':''}>${navIcon(r)}<span>${l}</span></a>`).join('')}</nav></div>`;enhanceSelects(root);}
 async function avatar(p){const src=await api.photo(p?.avatar_path,'avatars');return src?`<img class="avatar" src="${e(src)}" alt="${e(p.name)}">`:`<span class="avatar initial" aria-hidden="true">${e(p?.name?.[0]||'?')}</span>`;}
 function member(id){return roster.find(p=>p.id===id)||credits.find(p=>p.id===id)||{name:'Contributor'};}
 function canEdit(){return !offlineMode&&!!me&&(book?.owner_id===me.id||members.find(m=>m.user_id===me.id)?.role==='editor');}
@@ -154,7 +162,7 @@ function togglePassword(button){
 function authPage(mode='login'){
  stopCategoryUpdates();
  libraryVersion++;published=[];returnView=null;books=[];book=null;recipes=[];members=[];roster=[];fav=[];
- root.innerHTML=`<div class="auth app"><img src="${base}assets/heart-to-home-mark.svg" width="80" height="80" alt="Heart to Home"><h1>Your recipes.<br>Your people.</h1><p>A cookbook for the food and stories you share.</p><h2>${mode==='signup'?'Create your account':mode==='reset'?'Reset your password':'Welcome back'}</h2><form id="auth-form" data-mode="${mode}">${mode==='signup'?field('Your name','name','','text','required maxlength="80"'):''}${field('Email','email','','email','required autocomplete="email"')}${mode!=='reset'?passwordField('Password',mode==='signup'?'new-password':'current-password'):''}<button class="btn btn-primary wide">${icon(mode)}${mode==='signup'?'Create account':mode==='reset'?'Send reset email':'Sign in'}</button></form>${import.meta.env.VITE_AUTH_GOOGLE_ENABLED==='true'?action('Continue with Google','google','','btn-outline'):''}<div class="auth-links">${mode!=='login'?action('Sign in','login','','btn-ghost'):''}${mode==='signup'?'':action('Create account','signup','','btn-ghost')}${import.meta.env.VITE_AUTH_EMAIL_RECOVERY_ENABLED==='true'?action('Forgot password?','reset','','btn-ghost'):''}</div><p id="auth-message" role="status"></p></div>`;}
+ root.innerHTML=`<div class="auth app"><img class="welcome-logo" src="${base}assets/logo-stacked.svg" width="390" height="258" alt="Heart to Home"><h1>Your recipes.<br>Your people.</h1><p>A cookbook for the food and stories you share.</p><h2>${mode==='signup'?'Create your account':mode==='reset'?'Reset your password':'Welcome back'}</h2><form id="auth-form" data-mode="${mode}">${mode==='signup'?field('Your name','name','','text','required maxlength="80"'):''}${field('Email','email','','email','required autocomplete="email"')}${mode!=='reset'?passwordField('Password',mode==='signup'?'new-password':'current-password'):''}<button class="btn btn-primary wide">${icon(mode)}${mode==='signup'?'Create account':mode==='reset'?'Send reset email':'Sign in'}</button></form>${import.meta.env.VITE_AUTH_GOOGLE_ENABLED==='true'?action('Continue with Google','google','','btn-outline'):''}<div class="auth-links">${mode!=='login'?action('Sign in','login','','btn-ghost'):''}${mode==='signup'?'':action('Create account','signup','','btn-ghost')}${import.meta.env.VITE_AUTH_EMAIL_RECOVERY_ENABLED==='true'?action('Forgot password?','reset','','btn-ghost'):''}</div><p id="auth-message" role="status"></p></div>`;}
 async function bookPage(id){
  if(id&&book?.id!==id){
   history.replaceState(null,'','#book');
@@ -502,7 +510,7 @@ case 'remove-offline':if(!confirm('Remove this recipe and its original files fro
 case 'clear-offline':if(confirm('Remove all downloaded recipes and original files from this device?')){offlineGeneration++;await offline.clearOffline();offlineMode=false;offlineSnapshot=null;offlineRows=[];if(!navigator.onLine){me=null;authPage();}else await boot();}break;
 case 'reconnect':
  history.replaceState(null,'',book?'#book/'+book.id:'#book');
- root.innerHTML='<p class="boot" role="status">Opening your cookbook…</p>';
+ root.replaceChildren(splash);
  await boot();break;
 case 'pdf-export':await makeCookbookPDF();break;
 case 'remove-ingredient':{const row=button.closest('.ingredient-editor-row'),parent=row.parentElement;row.remove();if(!parent.children.length)parent.innerHTML=ingredientRow();enhanceSelects(parent);parent.querySelector('input').focus();break;}
@@ -645,7 +653,7 @@ async function sharedPage(token){
  const r=decodeRecipeText(data);
  current=r;amount=Number(r.servings);recipeMeasurements=r.entry_measurements||originalSystem(r.ingredients);document.title=r.title+' · Heart to Home';
  history.replaceState(null,'','#shared/'+(r.slug||'recipe')+'/'+token);
- root.innerHTML=`<div class="app"><header><a class="brand" href="${location.href.split('#')[0]}"><img src="${base}assets/heart-to-home-mark.svg" alt="" width="48" height="48">heart to home</a></header><main><article class="recipe-detail"><h1>${e(r.title)}</h1><p>Shared by ${e(r.author)}</p>${recipeLabels(r)}<p class="story">${e(r.story)}</p><p><span id="yield"></span></p><div class="section-title"><h2>Ingredients</h2><fieldset class="measurement-toggle"><legend class="sr-only">Recipe measurements</legend><label><input type="radio" name="recipe-measurements" value="metric" ${recipeMeasurements==='metric'?'checked':''}>Metric</label><label><input type="radio" name="recipe-measurements" value="home" ${recipeMeasurements==='home'?'checked':''}>Home</label></fieldset></div><span id="amount" class="sr-only"></span><ul id="ingredient-list" class="ingredients"></ul><h2>Instructions</h2><ol id="method" class="method"></ol>${sourceCredit(r)}${action('Print','print','','btn-outline')}<p><a class="btn btn-outline" href="${location.href.split('#')[0]}">${icon('book')}Open your cookbook</a></p></article></main></div>`;
+ root.innerHTML=`<div class="app"><header>${brandLink(location.href.split('#')[0])}</header><main><article class="recipe-detail"><h1>${e(r.title)}</h1><p>Shared by ${e(r.author)}</p>${recipeLabels(r)}<p class="story">${e(r.story)}</p><p><span id="yield"></span></p><div class="section-title"><h2>Ingredients</h2><fieldset class="measurement-toggle"><legend class="sr-only">Recipe measurements</legend><label><input type="radio" name="recipe-measurements" value="metric" ${recipeMeasurements==='metric'?'checked':''}>Metric</label><label><input type="radio" name="recipe-measurements" value="home" ${recipeMeasurements==='home'?'checked':''}>Home</label></fieldset></div><span id="amount" class="sr-only"></span><ul id="ingredient-list" class="ingredients"></ul><h2>Instructions</h2><ol id="method" class="method"></ol>${sourceCredit(r)}${action('Print','print','','btn-outline')}<p><a class="btn btn-outline" href="${location.href.split('#')[0]}">${icon('book')}Open your cookbook</a></p></article></main></div>`;
  renderIngredients();
 }
 

@@ -46,7 +46,7 @@ test('hosted password accounts, family privacy, invitations, imports and persist
   const draft=await ok(member.from('recipes').insert({categories:['Desserts'],cookbook_id:book.id,author_id:users[1].id,title:'Private hosted draft',status:'draft'}).select().single());expect(await ok(keeper.from('recipes').select().eq('id',draft.id))).toHaveLength(0);
   const otherRecipe=await ok(member.from('recipes').insert({categories:['Desserts'],cookbook_id:book.id,author_id:users[1].id,title:'Member recipe',ingredients:[{ingredient:'egg',amount:'1',unit:'whole',notes:''}],steps:['Cook.']}).select().single());expect(await ok(keeper.from('recipes').update({title:'Forbidden admin edit'}).eq('id',otherRecipe.id).select())).toHaveLength(0);
   for(const [bucket,folder] of [['avatars',users[0].id],['recipes',book.id]]){
-   const path=folder+'/'+tag+'.png';await ok(keeper.storage.from(bucket).upload(path,readFileSync('public/assets/icon-192.png'),{contentType:'image/png'}));uploads.push({bucket,path});await ok(keeper.storage.from(bucket).createSignedUrl(path,60));expect((await outsider.storage.from(bucket).createSignedUrl(path,60)).error).toBeTruthy();
+   const path=folder+'/'+tag+'.png';await ok(keeper.storage.from(bucket).upload(path,readFileSync('public/assets/app-icon-192.png'),{contentType:'image/png'}));uploads.push({bucket,path});await ok(keeper.storage.from(bucket).createSignedUrl(path,60));expect((await outsider.storage.from(bucket).createSignedUrl(path,60)).error).toBeTruthy();
   }
   if(process.env.E2E_IMPORT_SITES){
    test.setTimeout(240000);

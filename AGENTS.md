@@ -21,4 +21,6 @@
 
 ## Heirloom Kitchen
 
+Use Heirloom Kitchen v1.3 for all future design work. Use the supplied artwork in `app/public/assets/` exactly as specified in section 1.1, including monochrome print artwork and the maskable install icon.
+
 Before creating or restyling any page or component, read [the style guide](docs/style-guide.md) and inspect [the shared theme](app/src/theme.css) and existing components. Reuse semantic roles and verify contrast and interaction states. Changes to the standard require explicit approval and coordinated updates to the guide, changelog and theme. Keep functional specifications and permissions intact.

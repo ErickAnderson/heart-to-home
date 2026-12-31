@@ -307,7 +307,7 @@ test('owner controls the cover, description, roles and named delete confirmation
  await button('Create a cookbook').click();
  await page.getByLabel('Cookbook name').fill('Winter meals');
  await page.getByLabel('Description (optional)').fill('Soups for everyone');
- await page.getByLabel('Cover image (optional)').setInputFiles('public/assets/icon-192.png');
+ await page.getByLabel('Cover image (optional)').setInputFiles('public/assets/app-icon-192.png');
  await button('Create cookbook').click();
  await expect(page.locator('.book-heading h1')).toHaveText('Winter meals');
  const book=await ok(owner.client.from('cookbooks').select().eq('owner_id',owner.id).single());

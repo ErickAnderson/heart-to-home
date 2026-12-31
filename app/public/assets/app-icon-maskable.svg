@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title"><title id="title">Heart to Home</title><rect width="512" height="512" fill="#FFF9EF"/><g transform="translate(107 127) scale(2.98)"><g stroke="#723D46" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#723D46" stroke="none" d="M71 9 Q71 7.5 73 7.5 H79 Q81 7.5 81 9.5 V25 L71 18 Z"/>
+<path d="M5 38 L50 5 L95 38" stroke-width="7.2" fill="none"/>
+<path fill="#723D46" stroke="none" d="M50 46 C46 42.4 36.5 35.9 36.5 29.5 C36.5 21.9 45.7 18.7 50 25.7 C54.3 18.7 63.5 21.9 63.5 29.5 C63.5 35.9 54 42.4 50 46 Z"/>
+<path fill="#FFE1A8" stroke-width="4.6" d="M10 43 C23 38.5 39 42.5 50 56 L50 81 C37 71.5 23.5 71 10 76 Z"/>
+<path fill="#FFE1A8" stroke-width="4.6" d="M90 43 C77 38.5 61 42.5 50 56 L50 81 C63 71.5 76.5 71 90 76 Z"/>
+</g></g></svg>

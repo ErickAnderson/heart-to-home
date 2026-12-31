@@ -41,7 +41,20 @@ test('static brand assets and PDF colors match the theme',async()=>{
  assert.equal(manifest.theme_color,color('primary'));
  assert.equal(manifest.background_color,color('background'));
  assert.ok((await read('index.html')).includes(`name="theme-color" content="${color('primary')}"`));
- const mark=await read('public/assets/heart-to-home-mark.svg');
- for(const role of ['primary','butter-bg'])assert.ok(mark.includes(color(role)));
+ for(const name of ['logo-mark','logo-compact','logo-stacked','logo-primary','favicon','app-icon','app-icon-maskable']){
+  const svg=await read('public/assets/'+name+'.svg');
+  assert.ok(svg.includes(color('primary')),name);
+  assert.equal(svg.split(color('butter-bg')).length-1,2,name);
+  assert.ok(!svg.includes(color('sage')),name);
+ }
+ for(const name of ['logo-mark-monochrome','logo-monochrome']){
+  const inks=(await read('public/assets/'+name+'.svg')).match(/#[\da-f]{6}/gi);
+  assert.deepEqual([...new Set(inks)],[color('text')]);
+ }
+ assert.deepEqual(manifest.icons.map(icon=>[icon.src,icon.sizes,icon.purpose]),[
+  ['assets/app-icon-192.png','192x192','any'],
+  ['assets/app-icon-512.png','512x512','any'],
+  ['assets/app-icon-maskable-512.png','512x512','maskable']
+ ]);
  for(const [role,rgb] of Object.entries(printColors))assert.deepEqual(rgb,channels(role));
 });

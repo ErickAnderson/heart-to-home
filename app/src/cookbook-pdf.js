@@ -9,10 +9,23 @@ export async function createCookbookPDF({title,recipes,prefs={},authorName=()=>'
  const [{PDFDocument,rgb},{default:fontkit}]=await Promise.all([import('pdf-lib'),import('@pdf-lib/fontkit')]);const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);pdf.setTitle(title);pdf.setAuthor('Heart to Home');pdf.setSubject('A friendship cookbook');const fonts=fontBytes||await Promise.all(['NotoSans-Regular.ttf','NotoSerif-Regular.ttf'].map(async name=>{const response=await fetch(import.meta.env.BASE_URL+'assets/fonts/'+name);if(!response.ok)throw Error('The export fonts could not be loaded. Try again online.');return new Uint8Array(await response.arrayBuffer());}));const body=await pdf.embedFont(fonts[0],{subset:true}),heading=await pdf.embedFont(fonts[1],{subset:true});const W=595.28,H=841.89,M=48,width=W-M*2,color=role=>rgb(...printColors[role].map(channel=>channel/255)),ink=color('text'),brand=color('primary'),paper=color('field'),muted=color('text-muted'),butter=color('butter-bg');let page,y;
  const safe=text=>String(text??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[\u{1F000}-\u{1FAFF}]/gu,'');
  const wrap=(text,font,size,max=width)=>{const out=[];for(const paragraph of safe(text).split('\n')){let line='';for(const word of paragraph.split(/\s+/)){if(!word)continue;const test=line?line+' '+word:word;if(font.widthOfTextAtSize(test,size)>max&&line){out.push(line);line='';}if(font.widthOfTextAtSize(word,size)>max){for(const c of word){if(font.widthOfTextAtSize(line+c,size)>max){out.push(line);line='';}line+=c;}}else line=line?line+' '+word:word;}out.push(line);}return out;};
- const newPage=(label='')=>{page=pdf.addPage([W,H]);page.drawRectangle({x:0,y:0,width:W,height:H,color:paper});page.drawText('Heart to Home',{x:M,y:H-32,size:8,font:body,color:brand});if(label)page.drawText(safe(label).slice(0,70),{x:M,y:H-47,size:8,font:body,color:muted});y=H-78;return page;};
+ const newPage=(label='')=>{page=pdf.addPage([W,H]);page.drawRectangle({x:0,y:0,width:W,height:H,color:paper});if(pdf.getPageCount()>1)page.drawText('Heart to Home',{x:M,y:H-32,size:8,font:body,color:ink});if(label)page.drawText(safe(label).slice(0,70),{x:M,y:H-47,size:8,font:body,color:muted});y=H-78;return page;};
  const ensure=(height,label='')=>{if(y-height<58)newPage(label);};
  const text=(value,{font=body,size=11,color=ink,gap=8,label=''}={})=>{const lines=wrap(value,font,size);if(lines.length*size*1.55+gap<H-160)ensure(lines.length*size*1.55+gap,label);for(const line of lines){ensure(size*1.55,label);page.drawText(line,{x:M,y:y-size,size,font,color});y-=size*1.55;}y-=gap;};
- newPage();if(!brandBytes&&!fontBytes){const response=await fetch(import.meta.env.BASE_URL+'assets/icon-512.png');if(response.ok)brandBytes=new Uint8Array(await response.arrayBuffer());}if(brandBytes){const mark=await pdf.embedPng(brandBytes);page.drawImage(mark,{x:M,y:H-150,width:76,height:76});}y=H-210;page.drawRectangle({x:M,y:y+35,width:60,height:5,color:butter});text('heart to home',{font:heading,size:30,color:brand,gap:30});text(title,{font:heading,size:34,color:brand,gap:28});text('A friendship cookbook',{size:15,color:muted,gap:16});text('Food, stories and a little of everyone.',{size:12,color:muted});page.drawText(new Date().toLocaleDateString(appLocale,{year:'numeric',month:'long',day:'numeric'}),{x:M,y:90,size:10,font:body,color:muted});
+ newPage();
+ if(!brandBytes&&!fontBytes){
+  const response=await fetch(import.meta.env.BASE_URL+'assets/logo-monochrome.png');
+  if(response.ok)brandBytes=new Uint8Array(await response.arrayBuffer());
+ }
+ if(brandBytes){
+  const logo=await pdf.embedPng(brandBytes);
+  const size=logo.scaleToFit(270,80);
+  page.drawImage(logo,{x:M,y:H-76-size.height,...size});
+ }
+ y=H-210;
+ page.drawRectangle({x:M,y:y+35,width:60,height:5,color:butter});
+ text(title,{font:heading,size:34,color:brand,gap:28});
+ text('Food, stories and a little of everyone.',{size:12,color:muted});page.drawText(new Date().toLocaleDateString(appLocale,{year:'numeric',month:'long',day:'numeric'}),{x:M,y:90,size:10,font:body,color:muted});
  const tocPages=[];for(let i=0;i<Math.ceil(recipes.length/12);i++){newPage();tocPages.push(page);}const entries=[];
  for(const [i,r]of recipes.entries()){onProgress(`Designing recipe ${i+1} of ${recipes.length}…`);newPage();entries.push({title:r.title,page:pdf.getPageCount()});text(r.title,{font:heading,size:26,color:brand,gap:10,label:r.title});text(authorName(r),{size:10,color:muted,label:r.title});text([`${r.servings} ${r.yield_unit||'servings'}`,r.minutes?`${r.minutes} minutes`:''].filter(Boolean).join('  ·  '),{size:10,color:muted,label:r.title});
  if(includePhotos){const bytes=await photo(r);if(bytes){const img=await pdf.embedJpg(bytes),size=img.scaleToFit(width,200);ensure(size.height+20,r.title);page.drawImage(img,{x:M+(width-size.width)/2,y:y-size.height,width:size.width,height:size.height});y-=size.height+18;}}

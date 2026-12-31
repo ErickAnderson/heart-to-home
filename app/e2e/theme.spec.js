@@ -50,3 +50,40 @@ test('long titles and quantities reflow with enlarged text',async({page})=>{
  });
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 });
+
+test('brand link adapts to the header and uses monochrome artwork in print',async({page})=>{
+ await page.goto('/');
+ const link=page.getByRole('link',{name:'Heart to Home',exact:true});
+ await expect(link).toHaveAttribute('href','#book');
+ const visible=link.locator('img:visible');
+ const desktop=page.viewportSize().width>=768;
+ async function checkLogo(file){
+  await expect(visible).toHaveCount(1);
+  expect((await visible.getAttribute('src')).split('/').pop()).toBe('logo-'+file+'.svg');
+  await visible.evaluate(img=>img.decode());
+  const {width,height}=await visible.boundingBox();
+  expect(Math.abs(height-width*(file==='mark'?86/100:96/419.22))).toBeLessThan(1);
+  expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  return width;
+ }
+ const width=await checkLogo(desktop?'primary':'compact');
+ expect(width).toBeGreaterThanOrEqual(desktop?230:160);
+ expect(width).toBeLessThanOrEqual(desktop?270:209);
+ const profile=await page.locator('.profile-link').boundingBox();
+ expect(profile.x-(await link.boundingBox()).x-width).toBeGreaterThanOrEqual(8);
+ await link.focus();
+ await expect(link).toHaveCSS('outline-width','3px');
+ await link.evaluate(el=>el.style.flexBasis='150px');
+ await checkLogo('mark');
+ await link.evaluate(el=>el.style.removeProperty('flex-basis'));
+ await page.locator('.cookbook-card').first().click();
+ await page.locator('.recipe-card a').first().click();
+ await expect(page.locator('.recipe-detail')).toBeVisible();
+ await page.emulateMedia({media:'print'});
+ await checkLogo('monochrome');
+ await expect(page.locator('.profile-link')).toBeHidden();
+ await page.emulateMedia({media:'screen'});
+ await link.focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('.cookbook-card').first()).toBeVisible();
+});

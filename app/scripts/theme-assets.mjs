@@ -1,6 +1,5 @@
 // Regenerate static consumers of the CSS theme (installed apps and offline PDFs).
 import {readFile,writeFile} from 'node:fs/promises';
-import {Resvg} from '@resvg/resvg-js';
 
 const read=path=>readFile(path,'utf8');
 const css=await read('src/theme.css');
@@ -17,16 +16,7 @@ const manifest=JSON.parse(await read('public/manifest.webmanifest'));
 await writeFile('public/manifest.webmanifest',JSON.stringify({...manifest,background_color:background,theme_color:primary})+'\n');
 await writeFile('index.html',(await read('index.html')).replace(/name="theme-color" content="[^"]+"/,`name="theme-color" content="${primary}"`));
 
-const mark='public/assets/heart-to-home-mark.svg';
-const svg=(await read(mark)).replace(/(<g stroke=")[^"]+"/,`$1${primary}"`)
- .replace(/(<path fill=")[^"]+(" d="M32 41)/,`$1${color('butter-bg')}$2`)
- .replace(/(<path fill=")[^"]+(" d="M32 35)/,`$1${primary}$2`);
-await writeFile(mark,svg);
-for(const size of [192,512]){
- const icon=new Resvg(svg,{background,fitTo:{mode:'width',value:size}}).render();
- await writeFile(`public/assets/icon-${size}.png`,icon.asPng());
-}
-
+// Use the approved logo and install icons unchanged from public/assets.
 const pdf=Object.fromEntries(['text','primary','field','text-muted','butter-bg'].map(role=>[
  role,color(role).slice(1).match(/../g).map(byte=>parseInt(byte,16))
 ]));
